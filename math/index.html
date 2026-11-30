@@ -61,6 +61,9 @@ header.top{position:sticky;top:0;z-index:20;background:rgba(247,243,238,.92);bac
 .paper .bar{margin-top:.35rem}
 .pill{display:inline-flex;align-items:center;gap:.3rem;min-height:42px;padding:.3rem 1rem;border-radius:999px;font-weight:650;font-size:.9rem;background:var(--surface);border:1px solid var(--line);color:var(--ink-2)}
 .pill.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.segs{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
+.seg{flex:1;min-height:44px;border-radius:10px;font-weight:700;font-size:1rem;color:var(--ink-2);background:none;border:0}
+.seg.on{background:var(--rose,#c98b7e);color:#fff}
 .h1{font-size:1.5rem;font-weight:700}
 .h2{font-size:1.15rem;font-weight:700}
 .big{font-size:2.6rem;font-weight:700;line-height:1}
@@ -335,6 +338,19 @@ const unitOf = id => DATA.find(u => u.id === id);
 const conceptOf = q => unitOf(q.unit).concepts.find(c => c.id === q.c);
 
 let ST = { view: 'home', unit: (DATA.find(u => u.id === LS.get('MATH_UNIT', '')) || DATA[0] || {}).id, concept: null, extra: null, quiz: null };
+/* 段考分組：2-x、3-x 是二段；4-x 以後（含第 5 章、期末總複習）是三段（期末） */
+const STAGES = [{ k: '2', t: '二段' }, { k: '3', t: '三段（期末）' }];
+const stageOf = id => /^m[23]-/.test(id) ? '2' : '3';
+let STAGE = LS.get('MATH_STAGE', '3');
+if (!DATA.some(u => stageOf(u.id) === STAGE)) STAGE = stageOf(ST.unit || '');
+if (ST.unit && stageOf(ST.unit) !== STAGE){ const f = DATA.find(u => u.id === LS.get('MATH_UNIT_' + STAGE, '')) || DATA.find(u => stageOf(u.id) === STAGE); if (f) ST.unit = f.id; }
+function pickStage(k){
+  STAGE = k; LS.set('MATH_STAGE', k);
+  const f = DATA.find(u => u.id === LS.get('MATH_UNIT_' + k, '') && stageOf(u.id) === k) || DATA.find(u => stageOf(u.id) === k);
+  if (f){ ST.unit = f.id; LS.set('MATH_UNIT', f.id); }
+  SETUP.cs = null; WF = 'all'; render();
+}
+function pickUnit(id){ ST.unit = id; LS.set('MATH_UNIT', id); LS.set('MATH_UNIT_' + stageOf(id), id); SETUP.cs = null; WF = 'all'; render(); }
 
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), 1600); }
 function shuffle(a){ a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -371,9 +387,11 @@ function renderHome(){
   const wrongN = qs.filter(q => WRONG[q.id]).length;
   const done = qs.filter(q => STAT[q.id]).length;
   const repN = qs.filter(q => q.rep).length;
-  const units = DATA.map(x => `<button class="pill ${x.id === ST.unit ? 'on' : ''}" onclick="ST.unit='${x.id}';LS.set('MATH_UNIT','${x.id}');SETUP.cs=null;WF='all';render()">${esc(x.subject)}・${esc(x.chapter)}</button>`).join('');
+  const stages = STAGES.filter(g => DATA.some(x => stageOf(x.id) === g.k)).map(g => `<button class="seg ${g.k === STAGE ? 'on' : ''}" onclick="pickStage('${g.k}')">${g.t}</button>`).join('');
+  const units = DATA.filter(x => stageOf(x.id) === STAGE).map(x => `<button class="pill ${x.id === ST.unit ? 'on' : ''}" onclick="pickUnit('${x.id}')">${esc(x.subject)}・${esc(x.chapter)}</button>`).join('');
   $('#app').innerHTML = `
-    <div class="row">${units}</div>
+    <div class="segs">${stages}</div>
+    <div class="row mt2">${units}</div>
     <div class="card mt">
       <div class="muted small">${esc(u.subject)}・${esc(u.chapter)}</div>
       <div class="h1 serif">${esc(u.title)}</div>
