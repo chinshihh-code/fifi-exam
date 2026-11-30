@@ -1,8 +1,131 @@
+import math
 UNIT = dict(id='m4-3', subject='數學', chapter='4-3', title='應用問題',
             levels={'必考': 15, '常考': 8},
             secs={'數量': '數・年齡', '幾何': '面積・路寬・畢氏', '生活': '價格・分配・公式'})
 PAPER = {'A': '翰林 A卷', 'B': '翰林 B卷', 'C': '翰林 C卷', 'J': '金安 A卷'}
 RND = {13: '4-3'}
+
+# ---------- 手繪圖（依題意重繪，不含答案） ----------
+_I, _S = '#5b4a44', '#e9ddd6'
+def _svg(w, h, body, cap='依題意重繪'):
+    return (f'<div class="mfig"><svg viewBox="0 0 {w} {h}" width="{w}" style="max-width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" '
+            f'font-family="Times New Roman, serif" font-size="14" fill="{_I}" stroke-linecap="round">{body}</svg><div class="mcap">{cap}</div></div>')
+def _t(x, y, s, a='middle', it=True, sz=14): return f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{a}" dominant-baseline="middle" font-size="{sz}"{" font-style=\"italic\"" if it else ""}>{s}</text>'
+def _c(x, y, s, a='middle'): return _t(x, y, s, a, it=False, sz=13)
+def _r(x, y, w, h, f='none', dash=False): return f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{f}" stroke="{_I}" stroke-width="1.6"{" stroke-dasharray=\"4 3\"" if dash else ""}/>'
+def _l(a, b, c, d, dash=False, w=1.6): return f'<line x1="{a:.1f}" y1="{b:.1f}" x2="{c:.1f}" y2="{d:.1f}" stroke="{_I}" stroke-width="{w}"{" stroke-dasharray=\"4 3\"" if dash else ""}/>'
+def _p(pts, f='none'): return f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in pts)}" fill="{f}" stroke="{_I}" stroke-width="1.6"/>'
+def _lawns(W, H, xs, ys, top, left, wl='', hl=''):
+    """長方形場地 W×H（像素），xs/ys：草地區塊的 (起點, 寬) 清單；草地塗色，其餘為道路。"""
+    b = _r(left, top, W, H, '#f6f1ec')
+    for x0, w in xs:
+        for y0, h in ys: b += _r(left + x0, top + y0, w, h, _S)
+    if wl: b += _c(left + W / 2, top - 10, wl)
+    if hl: b += _c(left + W + 8, top + H / 2, hl, 'start')
+    return b
+def _even(total, n, road, border=True):
+    k = n + 1 if border else n - 1
+    w = (total - k * road) / n
+    s = road if border else 0
+    return [(s + i * (w + road), w) for i in range(n)]
+def LAWN(Wm, Hm, nx, ny, wl, hl, border=True, sc=None, road=8):
+    sc = sc or min(190 / Wm, 120 / Hm)
+    W, H = Wm * sc, Hm * sc
+    return _svg(int(W + 70), int(H + 40), _lawns(W, H, _even(W, nx, road, border), _even(H, ny, road, border), 25, 12, wl, hl))
+def GOLD(top, left_mid, bottom):  # 黃金矩形：A 左上、D 右上，正方形 AEFD 在上
+    w, h = 90, 145; x0, y0 = 30, 15; e = y0 + w
+    b = _r(x0, y0, w, w, _S) + _r(x0, y0, w, h) + _l(x0, e, x0 + w, e)
+    b += _t(x0 - 10, y0, 'A') + _t(x0 + w + 10, y0, 'D') + _t(x0 - 10, e, 'E') + _t(x0 + w + 10, e, 'F')
+    b += _t(x0 - 10, y0 + h, 'B') + _t(x0 + w + 10, y0 + h, 'C')
+    return _svg(160, 175, b)
+FIGS, QFIGS = {}, {}
+_P0, _Q0 = P, Q
+def P(paper, rnd, label, *a, **k):
+    k.setdefault('fh', FIGS.get((paper, rnd, label), '')); _P0(paper, rnd, label, *a, **k)
+def Q(id, *a, **k):
+    k.setdefault('fh', QFIGS.get(id, '')); _Q0(id, *a, **k)
+
+# 正方形套正方形（A卷 計算 2）
+def _sq_in_sq():
+    L = 200; o = 20; u = L / math.sqrt(50)
+    P4 = [(o, o), (o + L, o), (o + L, o + L), (o, o + L)]
+    R = []
+    for i in range(4):
+        (ax, ay), (bx, by) = P4[i], P4[(i + 1) % 4]
+        dx, dy = (bx - ax) / L, (by - ay) / L; nx, ny = -dy, dx
+        R.append((ax + dx * (1 * u) ** 2 / L + nx * (1 * u) * (7 * u) / L * (-1) * -1, ay + dy * (1 * u) ** 2 / L + ny * (1 * u) * (7 * u) / L))
+    b = _p(P4) + _p(R)
+    for i in range(4): b += _l(*P4[(i + 1) % 4], *R[i])
+    lab = 'ABCD'; off = [(-10, -8), (10, -8), (10, 10), (-10, 10)]
+    for i in range(4): b += _t(P4[i][0] + off[i][0], P4[i][1] + off[i][1], lab[i])
+    for (x, y), s in zip(R, 'HEFG'):
+        cx, cy = o + L / 2, o + L / 2; vx, vy = x - cx, y - cy; n = math.hypot(vx, vy)
+        b += _t(x + vx / n * -14, y + vy / n * -14, s)
+    b += _c(o + L / 2, o + L + 16, '邊長 5√2')
+    return _svg(o * 2 + L, o * 2 + L + 20, b)
+FIGS[('A', 13, '計算 2')] = _sq_in_sq()
+FIGS[('A', 13, '填充 2')] = GOLD(0, 0, 0)
+FIGS[('C', 13, '填充 4')] = GOLD(0, 0, 0)
+FIGS[('A', 13, 'B填充 2')] = _svg(200, 185, _r(20, 20, 150, 150, '#f6f1ec') + _r(35, 35, 120, 120, _S) + _l(100, 20, 100, 35, w=1) + _c(108, 27, '2公尺', 'start') + _l(20, 95, 35, 95, w=1) + _c(28, 105, '2公尺') + _c(95, 95, '剩下的菜園'))
+def _stair():
+    W, Hh, w, a, bb = 176, 132, 14, 66, 70; x0, y0 = 15, 25
+    road = [(0, 0, a + w, w), (a, 0, w, bb + w), (a, bb, W - a, w), (W - w, bb, w, Hh - bb)]
+    b = _r(x0, y0, W, Hh, _S)
+    for x, y, ww, hh in road: b += f'<rect x="{x0 + x}" y="{y0 + y}" width="{ww}" height="{hh}" fill="#b9a89f"/>'
+    b += _r(x0, y0, W, Hh) + _c(x0 + W / 2, y0 - 12, '80公尺') + _c(x0 + W + 8, y0 + Hh / 2, '60公尺', 'start')
+    b += _c(x0 + 35, y0 + 80, '農田') + _c(x0 + 130, y0 + 35, '農田')
+    return _svg(260, 175, b, '依題意重繪（深色為道路）')
+FIGS[('A', 13, 'B填充 3')] = _stair()
+def _stalls():
+    W, Hh, s = 216, 101, 7.2; x0, y0 = 15, 25
+    b = _r(x0, y0, W, Hh, '#f6f1ec')
+    n = int(round(W / s)); m = int(round(Hh / s))
+    for i in range(1, n - 1):
+        for y in (y0, y0 + Hh - s): b += _r(x0 + i * s, y, s, s, _S)
+    for j in range(1, m - 1):
+        for x in (x0, x0 + W - s): b += _r(x, y0 + j * s, s, s, _S)
+    b += _c(x0 + W / 2, y0 - 12, '90公尺') + _c(x0 + W + 6, y0 + Hh / 2, '42公尺', 'start')
+    return _svg(290, 140, b, '示意圖（格數僅示意）')
+FIGS[('A', 13, 'B填充 4')] = _stalls()
+def _notch():
+    x0, y0, W, Hh, c = 30, 20, 120, 100, 34
+    pts = [(x0 + c, y0), (x0 + W, y0), (x0 + W, y0 + Hh), (x0 + c, y0 + Hh), (x0 + c, y0 + Hh - c), (x0, y0 + Hh - c), (x0, y0 + c), (x0 + c, y0 + c)]
+    b = _p(pts, _S) + _r(x0, y0, c, c, dash=True) + _r(x0, y0 + Hh - c, c, c, dash=True)
+    b += _t(x0 - 9, y0, 'A') + _t(x0 + W + 9, y0, 'B') + _t(x0 - 9, y0 + Hh, 'D') + _t(x0 + W + 9, y0 + Hh, 'C')
+    b += _t(x0 - 9, y0 + c, 'E') + _t(x0 - 9, y0 + Hh - c, 'F') + _c(x0 + 6, y0 + Hh / 2, '2', 'start') + _c(x0 + W / 2 + c / 2, y0 - 10, '10')
+    return _svg(180, 140, b)
+FIGS[('B', 13, '選擇 5')] = _notch()
+FIGS[('B', 13, '選擇 7')] = LAWN(30, 20, 2, 2, '30公尺', '20公尺')
+def _sqE(xlab=False):
+    x0, y0, L = 30, 20, 110; e = x0 + 78
+    b = _r(x0, y0, L, L) + _l(x0, y0, e, y0 + L)
+    b += _t(x0 - 9, y0, 'A') + _t(x0 + L + 9, y0, 'D') + _t(x0 - 9, y0 + L, 'B') + _t(x0 + L + 9, y0 + L, 'C') + _t(e, y0 + L + 12, 'E')
+    return _svg(175, 160, b)
+FIGS[('B', 13, '填充 5')] = _sqE()
+FIGS[('C', 13, '選擇 12')] = _sqE()
+FIGS[('B', 13, '計算 2')] = _svg(330, 110, _r(15, 20, 64, 64) + _c(47, 52, '甲') + _c(8, 52, '4') + _c(47, 96, '4')
+    + _r(110, 60, 90, 24) + _c(155, 72, '乙') + _t(102, 72, 'x') + _t(155, 96, 'x+4') + _c(220, 60, '➜')
+    + _r(240, 20, 64, 64) + _r(240, 60, 90, 24) + _c(317, 72, '丙'), '左：圖(一)　右：圖(二)，甲疊在乙上')
+FIGS[('C', 13, '選擇 2')] = _svg(220, 110, _r(20, 25, 70, 50) + _r(90, 25, 100, 50) + _t(12, 22, 'A') + _t(90, 15, 'D') + _t(198, 22, 'E')
+    + _t(12, 82, 'B') + _t(90, 88, 'C') + _t(198, 82, 'F') + _c(140, 90, '7'))
+FIGS[('C', 13, '選擇 4')] = _svg(190, 175, _r(30, 15, 135, 135, '#f6f1ec') + _r(30, 27, 123, 123, _S) + _c(20, 82, '27', 'end') + _c(97, 162, '（單位：公尺）'))
+FIGS[('C', 13, '選擇 7')] = _svg(260, 150, _lawns(180, 130, [(0, 140), (152, 28)], [(0, 22), (34, 96)], 15, 15, '', '') + _c(105, 8, '36') + _c(205, 80, '26', 'start') + _c(105, 158, ''), '依題意重繪（單位：公尺）')
+FIGS[('C', 13, '選擇 10')] = _svg(180, 165, _p([(30, 20), (64, 20), (64, 54), (30, 54)][:0] + [(64, 20), (94, 20), (94, 54), (128, 54), (128, 148), (30, 148), (30, 54), (64, 54)], _S)
+    + _r(30, 20, 34, 34, dash=True) + _r(94, 20, 34, 34, dash=True) + _t(64, 10, 'A') + _t(94, 10, 'B') + _c(79, 30, '5'), '依題意重繪（單位：公尺）')
+FIGS[('C', 13, '填充 2')] = LAWN(40, 25, 3, 2, '40公尺', '25公尺', border=False)
+FIGS[('J', 13, '選擇 9')] = _svg(260, 150, _lawns(180, 120, [(16, 148)], [(16, 88)], 20, 12, '30公尺', '20公尺') + _c(102, 28, '步道') + _c(102, 132, '步道'), '依題意重繪（中間為器材區）')
+FIGS[('J', 13, '填充 2')] = _svg(300, 60, _l(10, 30, 290, 30) + '<polygon points="290,30 282,26 282,34" fill="#5b4a44"/>'
+    + ''.join(_l(x, 25, x, 35, w=1.4) for x in (150,)) + ''.join(f'<circle cx="{x}" cy="30" r="3.5" fill="#5b4a44"/>' for x in (40, 75, 250))
+    + _t(40, 12, 'B') + _t(75, 12, 'C') + _t(250, 12, 'A') + _t(75, 50, '5x') + _t(150, 50, '0') + _t(250, 50, '4x²'))
+FIGS[('J', 13, '計算 1')] = LAWN(50, 40, 2, 2, '50公尺', '40公尺')
+QFIGS['mL-g7'] = LAWN(20, 12, 4, 2, '20公尺', '12公尺', road=6)
+QFIGS['mL-g8'] = _svg(260, 150, _lawns(180, 120, [(22, 136)], [(22, 76)], 20, 12, '', '') + _c(102, 80, '魚池 30×20') + _c(102, 10, '土地面積 759 平方公尺'), '依題意重繪（外圈為走道）')
+QFIGS['mL-g20'] = _svg(260, 150, _lawns(180, 120, [(22, 136)], [(22, 76)], 20, 12, '', '') + _c(102, 80, '菜園 15×12') + _c(102, 10, '土地面積 270 平方公尺'), '依題意重繪（外圈為走道）')
+QFIGS['mL-g24'] = LAWN(40, 30, 2, 2, '40公尺', '30公尺')
+QFIGS['mL-g14'] = _svg(200, 130, _r(30, 25, 150, 92) + _l(88, 25, 88, 117) + _r(88, 25, 92, 92, _S) + _t(22, 20, 'A') + _t(88, 15, 'E') + _t(188, 20, 'D')
+    + _t(22, 122, 'B') + _t(88, 128, 'F', 'end') + _t(188, 122, 'C') + _t(20, 71, 'x') + _t(134, 15, 'x') + _t(105, 128, '1（BC 全長）', it=False, sz=12), '依題意重繪（塗色為正方形 CDEF）')
+QFIGS['mL-g29'] = _svg(200, 130, _l(10, 22, 190, 22, w=3) + _c(100, 12, '屋子牆壁') + _p([(40, 22), (40, 110), (160, 110), (160, 22)][:0] + [(40, 22), (40, 110), (160, 110), (160, 22)], _S)
+    + _t(32, 22, 'A') + _t(32, 112, 'B') + _t(168, 112, 'C') + _t(168, 22, 'D'), '依題意重繪（AD 邊靠牆不圍）')
 
 C('t2', '數與年齡問題', sec='數量',
   card={'說明': '連續整數設 $x-1$、$x$、$x+1$；連續奇數或偶數設 $x-2$、$x$、$x+2$（中間設 $x$，展開時一次項會消掉）。年齡題：<b>每個人都加（或減）同樣的年數</b>，年齡差永遠不變。',
