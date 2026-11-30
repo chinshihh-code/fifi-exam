@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""把一個單元的規格檔（tools/units/<科>/<單元>.py）轉成網站資料檔，並自動登錄到頁面與 service worker。
+
+用法：  python3 tools/mkunit.py tools/units/math/m4-1.py
+        python3 tools/mkunit.py --all          # 重建 tools/units 底下全部規格檔
+
+規格檔裡可用的函式（詳見 tools/README.md）：
+  UNIT = dict(id, subject, chapter, title, levels={'必考':8,'常考':4}, secs={'4-1':'小節名'}, mapname={})
+  C(id, name, sec='', card={...}, clusters=[('題型', [題目id...]), ...], imgs=[])
+  Q(id, c, q, o, a, e, src='', st='自修', no='', ctx='', fig='', fh='', h=[], ans='', img='', imgnote='', orig='')
+  P(paper, rnd, label, c, q, o, a, e, ans='', fh='', ctx='', fig='')   # 段考卷題目，依原卷題號
+  PAPER = {'A': '翰林 A卷', ...}; RND = {11: '4-1', ...}
+  EXTRA(id, title, html)                 # 公式卡／易混淆比較／流程等分頁
+  FOCUS = ['題目id' 或 ('A', 11, '選擇 3'), ...]   # ⭐ 重點題精選（只有數學頁有）
+o=[] 代表非選擇題 → 寫完看答案自評（fill=True），ans 放標準答案。
+"""
+import json, re, sys, os, glob, hashlib, collections
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SUBJ = {  # 科目資料夾: (全域變數, 資料檔前綴)
+    'math': 'MATH_DATA', 'science': 'SCI_DATA', 'social': 'SOCIAL_DATA', 'chinese': 'CHI_DATA'}
+KIND = {'選擇': 0, '填充': 1, '計算': 2, '題組': 3, '非選': 4, 'B填充': 5}
+
+
+def build(spec):
+    subj = os.path.basename(os.path.dirname(spec))
+    if subj not in SUBJ: sys.exit('規格檔要放在 tools/units/<math|science|social|chinese>/ 底下')
+    ns = dict(concepts=[], qs=[], ps=[], extras=[])
+    def C(id, name, sec='', card=None, clusters=(), imgs=()):
+        ns['concepts'].append(dict(id=id, name=name, n=0, level='一般', sec=sec, card=card or {}, imgs=list(imgs),
+                                   clusters=[dict(t=t, n=len(ids), ids=list(ids)) for t, ids in clusters]))
+    def Q(id, c, q, o, a, e, src='', st='自修', no='', ctx='', fig='', fh='', h=(), ans='', img='', imgnote='', orig='', chk=''):
+        ns['qs'].append(dict(id=id, no=str(no), c=c, src=src, st=st, pk=None, pname=None, pord=0, ctx=ctx, fig=fig,
+                             q=q, o=list(o), a=a if o else 1, e=e.strip(), h=list(h), rep=False, img=img, imgnote=imgnote,
+                             fh=fh, maps=[], chk=chk, orig=orig, fill=not o, ans=ans))
+    def P(paper, rnd, label, c, q, o, a, e, ans='', fh='', ctx='', fig=''):
+        ns['ps'].append(dict(paper=paper, rnd=rnd, label=label, c=c, q=q, o=list(o), a=a, e=e, ans=ans, fh=fh, ctx=ctx, fig=fig))
+    def EXTRA(id, title, html): ns['extras'].append(dict(id=id, title=title, html=html))
+    g = dict(C=C, Q=Q, P=P, EXTRA=EXTRA, PAPER={}, RND={}, FOCUS=[], UNIT={})
+    exec(open(spec, encoding='utf-8').read(), g)
+    U, PAPER, RND = g['UNIT'], g['PAPER'], g['RND']
+    order = {k: i + 1 for i, k in enumerate(PAPER)}
+    qs = ns['qs']
+    idmap, cnt = {}, collections.Counter()
+    def kind(lb): return KIND.get(lb.split()[0], 9)
+    def num(lb): m = re.findall(r'\d+', lb); return int(m[0]) if m else 0
+    for x in sorted(ns['ps'], key=lambda x: (order.get(x['paper'], 99), x['rnd'], kind(x['label']), num(x['label']))):
+        key = (x['paper'], x['rnd']); cnt[key] += 1
+        qid = '%sp%s%d-%d' % (U['id'].replace('-', ''), x['paper'], x['rnd'], cnt[key])
+        idmap[(x['paper'], x['rnd'], x['label'])] = qid
+        fill = not x['o']
+        e = x['e'].strip()
+        if subj == 'math': e = e.replace('\\frac', '\\dfrac').replace('\\ddfrac', '\\dfrac')
+        qs.append(dict(id=qid, no=x['label'], c=x['c'], src='%s・第%d回 %s' % (PAPER[x['paper']], x['rnd'], x['label']), st='考卷',
+                       pk='p%s%d' % (x['paper'], x['rnd']), pname='%s・第%d回（%s）' % (PAPER[x['paper']], x['rnd'], RND.get(x['rnd'], '')),
+                       pord=order.get(x['paper'], 99) * 100 + x['rnd'], ctx=x['ctx'], fig=x['fig'], q=x['q'].replace('\\n', '\n'),
+                       o=x['o'], a=1 if fill else x['a'], e=e, h=[], rep=False, img='', imgnote='', fh=x['fh'], maps=[], chk='',
+                       orig='', fill=fill, ans=x['ans']))
+    for q in qs: q['q'] = q['q'].replace('\\n', '\n')
+    ids = {q['id'] for q in qs}
+    dup = [k for k, v in collections.Counter(q['id'] for q in qs).items() if v > 1]
+    if dup: sys.exit('題目 id 重複：%s' % dup)
+    cids = {c['id'] for c in ns['concepts']}
+    bad = sorted({q['c'] for q in qs if q['c'] not in cids})
+    if bad: sys.exit('題目用到未定義的觀念：%s' % bad)
+    focus = []
+    for f in g['FOCUS']:
+        f = idmap.get(f) if isinstance(f, tuple) else f
+        if f in ids: focus.append(f)
+        else: print('⚠ 重點題找不到：', f)
+    for q in qs: q['rep'] = q['id'] in focus
+    lv = U.get('levels', {'必考': 8, '常考': 4})
+    n = collections.Counter(q['c'] for q in qs)
+    for c in ns['concepts']:
+        c['n'] = n[c['id']]
+        c['level'] = '必考' if c['n'] >= lv['必考'] else '常考' if c['n'] >= lv['常考'] else '一般'
+        for k in c['clusters']:
+            miss = [i for i in k['ids'] if i not in ids]
+            if miss: print('⚠ 題型「%s」有找不到的題目：%s' % (k['t'], miss))
+            k['ids'] = [i for i in k['ids'] if i in ids]; k['n'] = len(k['ids'])
+        pids = [q['id'] for q in qs if q['c'] == c['id'] and q['st'] == '考卷']
+        if pids: c['clusters'].append(dict(t='段考卷題目', n=len(pids), ids=pids))
+        c['clusters'] = [k for k in c['clusters'] if k['n']]
+        if not c['sec']: del c['sec']
+    ns['concepts'].sort(key=lambda c: -c['n'])
+    u = dict(id=U['id'], subject=U['subject'], chapter=U['chapter'], title=U['title'], total=len(qs), levels=lv,
+             secs=U.get('secs', {}), mapname=U.get('mapname', {}), concepts=ns['concepts'], questions=qs, extras=ns['extras'])
+    if subj == 'math': u['focus'] = focus
+    fn = os.path.splitext(os.path.basename(spec))[0] + '.js'
+    var = SUBJ[subj]
+    out = os.path.join(ROOT, subj, 'data', fn)
+    open(out, 'w', encoding='utf-8').write('window.%s=window.%s||[];window.%s.push(%s);\n' % (var, var, var, json.dumps(u, ensure_ascii=False)))
+    register(subj, 'data/' + fn)
+    print('✔ %s/%s：%d 題（考卷 %d、其他 %d），觀念 %d，重點題 %d' % (subj, fn, len(qs), sum(q['st'] == '考卷' for q in qs),
+          sum(q['st'] != '考卷' for q in qs), len(ns['concepts']), len(focus)))
+    return subj
+
+
+def register(subj, path):
+    """在 <subj>/index.html 加 <script src=data/...>（接在最後一個 data 檔之後），並加入 sw.js 的 FILES。"""
+    ip = os.path.join(ROOT, subj, 'index.html'); h = open(ip, encoding='utf-8').read()
+    tag = '<script src="%s"></script>' % path
+    if tag not in h:
+        last = list(re.finditer(r'<script src="data/[^"]+"></script>\n?', h))[-1]
+        h = h[:last.end()] + ('' if h[last.end() - 1] == '\n' else '\n') + tag + '\n' + h[last.end():]
+        open(ip, 'w', encoding='utf-8').write(h)
+    sp = os.path.join(ROOT, subj, 'sw.js'); s = open(sp, encoding='utf-8').read()
+    m = re.search(r'const FILES = (\[.*?\]);', s, re.S)
+    files = json.loads(m.group(1))
+    if path not in files:
+        i = max([k for k, f in enumerate(files) if f.startswith('data/')] or [1]) + 1
+        files.insert(i, path)
+        s = s[:m.start(1)] + json.dumps(files, ensure_ascii=False) + s[m.end(1):]
+        open(sp, 'w', encoding='utf-8').write(s)
+
+
+def bump(subj):
+    """依頁面＋資料檔內容更新 service worker 版本，iPad 才會換新版。"""
+    sp = os.path.join(ROOT, subj, 'sw.js'); s = open(sp, encoding='utf-8').read()
+    parts = sorted(glob.glob(os.path.join(ROOT, subj, 'data', '*.js'))) + [os.path.join(ROOT, subj, 'index.html')]
+    hsh = hashlib.md5(b''.join(open(f, 'rb').read() for f in parts)).hexdigest()[:8]
+    s = re.sub(r"const VER = '([a-z]+)-[^']*'", lambda m: "const VER = '%s-%s'" % (m.group(1), hsh), s, count=1)
+    open(sp, 'w', encoding='utf-8').write(s)
+    print('  %s/sw.js 版本 → %s' % (subj, hsh))
+
+
+if __name__ == '__main__':
+    specs = sorted(glob.glob(os.path.join(ROOT, 'tools', 'units', '*', '*.py'))) if sys.argv[1:] == ['--all'] else sys.argv[1:]
+    if not specs: sys.exit(__doc__)
+    for sj in sorted({build(s) for s in specs}): bump(sj)

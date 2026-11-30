@@ -1,0 +1,17 @@
+/* ---------- 國文直式 ---------- */
+.vrt{writing-mode:vertical-rl;-webkit-writing-mode:vertical-rl;text-orientation:mixed;width:100%;height:20em;overflow:hidden;
+  font-family:"Noto Serif TC","Songti TC","Noto Serif CJK TC",serif;font-size:1.08rem;line-height:2;letter-spacing:.06em;margin:.4rem 0 .2rem}
+.vrt .tcy{text-combine-upright:all;-webkit-text-combine:horizontal}
+.vrt .field{margin:0;margin-block-start:1.3em}
+.vrt .field:first-child{margin-block-start:0}
+.vrt .field .lb{font-family:"PingFang TC","Noto Sans TC",sans-serif;font-size:.8rem;color:var(--rose-deep);letter-spacing:.2em;padding-block-end:.3em}
+.vrt .field .vl{margin:0;margin-block-start:.2em}
+.vrt .kv{margin-block-start:.35em}
+.vrt b{color:var(--rose-deep)}
+.vrt p{margin:0;margin-block-start:.9em}.vrt p:first-child{margin-block-start:0}
+.vrt .ktext{font-size:1.25rem;letter-spacing:.12em;line-height:2.3;color:var(--ink)}
+.vrt .note{font-size:.95rem;color:var(--ink-2)}
+.vrt .note b{color:var(--clay-deep)}
+.vrt ruby rt{font-size:.5em;letter-spacing:0;color:var(--clay)}
+.extra .vrt .poem{display:block;margin:0;margin-block-start:.9em;padding:.9rem .5rem;border-radius:12px}
+.vhint{font-size:.78rem;color:var(--muted);margin-top:.3rem;text-align:right}
