@@ -251,10 +251,14 @@ const secList = u => { const t = SEC_T[u.id] || {}; const ks = Object.keys(t); u
 // 考卷：依每題出處整理（翰林 A／B／C 卷、金安、大魔王卷），題目照原卷順序
 function paperOf(q){
   const s = String(q.src || '').replace(/^考卷\s*/, '');
-  let m = s.match(/翰林社會2上\s*([ABC])卷\s*(?:第\s*(\d+)\s*卷|卷\s*(\d+))/);
-  if (m){ const v = m[2] || m[3]; return { key: `hl-${m[1]}-${v}`, name: `翰林 ${m[1]}卷・卷${v}`, ord: 100 + v * 10 + 'ABC'.indexOf(m[1]) }; }
+  let m = s.match(/^115上翰林社會2上\s*([ABC])卷\s*卷\s*(\d+)/);
+  if (m) return { key: `hl115-${m[1]}-${m[2]}`, name: `115 翰林 ${m[1]}卷・卷${m[2]}`, ord: 10 + m[2] * 10 + 'ABC'.indexOf(m[1]), yr: 115 };
+  m = s.match(/^115上金安社會2上A卷\s*卷\s*(\d+)/);
+  if (m) return { key: `ja115-${m[1]}`, name: `115 金安 A卷・卷${m[1]}`, ord: 15 + m[1] * 10, yr: 115 };
+  m = s.match(/翰林社會2上\s*([ABC])卷\s*(?:第\s*(\d+)\s*卷|卷\s*(\d+))/);
+  if (m){ const v = m[2] || m[3]; return { key: `hl-${m[1]}-${v}`, name: `114 翰林 ${m[1]}卷・卷${v}`, ord: 100 + v * 10 + 'ABC'.indexOf(m[1]), yr: 114 }; }
   m = s.match(/金安.*?第\s*(\d+)\s*次練習/);
-  if (m) return { key: `ja-${m[1]}`, name: `金安・第${m[1]}次練習`, ord: 300 + +m[1] };
+  if (m) return { key: `ja-${m[1]}`, name: `114 金安・第${m[1]}次練習`, ord: 300 + +m[1], yr: 114 };
   if (/^大魔王卷/.test(s)) return { key: 'boss', name: '大魔王卷', ord: 900 };
   return null;
 }
@@ -272,7 +276,9 @@ function papersOf(u){
     const m = map[p.key] = map[p.key] || { ...p, qs: [], parts: [] };
     m.qs = m.qs.concat(p.qs); m.parts.push({ ch: v.chapter, n: p.qs.length });
   }));
-  const ps = Object.values(map).filter(p => p.parts.some(x => x.ch === u.chapter)).sort((a, b) => a.ord - b.ord);
+  let ps = Object.values(map).filter(p => p.parts.some(x => x.ch === u.chapter)).sort((a, b) => a.ord - b.ord);
+  // 依考卷練習以 115 年考卷為主；114 年的題目只放在重點卡（觀念練習、常見考法）裡。這一章還沒有 115 卷時，暫時列出 114 卷
+  if (ps.some(p => p.yr === 115)) ps = ps.filter(p => p.yr !== 114);
   ps.forEach(p => { if (p.parts.length > 1 && !(p.qs[0] && p.qs[0].pk)) p.qs = sortPaper(p.qs); });
   return ps;
 }
@@ -645,10 +651,27 @@ function renderPapers(){
   $('#app').innerHTML = `<div class="muted small">${esc(u.subject)}・整份考卷（跨第三、四章的綜合卷會合併成一份），照原卷題號排列</div>` + ps.map(p => {
     const st = qStat(p.qs), tried = { length: st.tried };
     const wr = p.qs.filter(q => WRONG[q.id]).length;
-    return `<button class="paper" onclick="startPaper('${p.key}')"><span class="ico" style="font-size:1.4rem">${p.key === 'boss' ? '👹' : '📄'}</span>
+    return `<div class="paper" style="cursor:default"><span class="ico" style="font-size:1.4rem">${p.key === 'boss' ? '👹' : '📄'}</span>
       <span style="flex:1"><b>${esc(p.name)}</b><br><span class="muted small">${p.parts.length > 1 ? p.parts.map(x => `${esc(x.ch)} ${x.n} 題`).join('＋') + '・' : ''}${statTxt(st)}${wr ? `・錯題 ${wr}` : ''}</span>
-      <span class="bar" style="display:block"><i style="width:${Math.round(tried.length / p.qs.length * 100)}%"></i></span></span><span class="muted">›</span></button>`;
-  }).join('');
+      <span class="bar" style="display:block"><i style="width:${Math.round(tried.length / p.qs.length * 100)}%"></i></span>
+      <span class="row mt2"><button class="btn btn-primary btn-sm" onclick="startPaper('${p.key}')">✏️ 作答</button><button class="btn btn-soft btn-sm" onclick="go('paperview',{pv:'${p.key}'})">📖 整份解析</button></span></span></div>`;
+  }).join('') + (ps.some(p => p.yr === 114) ? `<div class="muted small mt">※ 115 年考卷整理中，暫時列出 114 年考卷；整理好後這裡只留 115 年考卷，114 年的題目會留在重點卡裡。</div>` : `<div class="muted small mt">※ 114 年考卷的題目放在各觀念的重點卡裡（練這個觀念、常見考法）。</div>`);
+}
+function renderPaperView(){
+  setTitle('整份解析', 'papers');
+  const u = unitOf(ST.unit), p = papersOf(u).find(x => x.key === ST.pv);
+  if (!p){ go('papers'); return; }
+  $('#app').innerHTML = `<div class="card"><div class="h2">${esc(p.name)}</div><div class="muted small">共 ${p.qs.length} 題，依原卷題號排列；答錯過的題目標 📕</div></div>` + p.qs.map((q, i) => {
+    const c = conceptOf(q);
+    return `<div class="card mt"><div class="row small"><b>${i + 1}.</b><span class="chip chip-src">${esc(String(q.src || '').replace(/^考卷\s*/, ''))}</span>${c ? `<span class="chip lv-${c.level}">${esc(c.name.replace(/（.*?）/g, ''))}</span>` : ''}${WRONG[q.id] ? '<span>📕</span>' : ''}</div>
+      ${q.ctx ? `<div class="ctx mt2"><span class="lb">題組資料</span>${esc(q.ctx)}</div>` : ''}
+      <div class="mt2" style="font-weight:600">${esc(q.q)}</div>
+      ${q.fig ? `<div class="fig"><span class="lb">圖表內容</span>${esc(q.fig)}</div>` : ''}
+      ${q.img ? `<div class="qimg"><img src="img/${q.img}.jpg" alt="" onclick="zoom(this.src)"></div>` : ''}${q.fh || ''}
+      <div class="small mt2">${q.o.map((t, k) => `<div style="${k === q.a ? 'color:var(--sage-deep);font-weight:700' : ''}">(${'ABCD'[k]}) ${esc(t)}${k === q.a ? ' ✔' : ''}</div>`).join('')}</div>
+      <div class="expl ok small"><div class="vd">正確答案 (${'ABCD'[q.a]})</div>${esc(q.e)}</div>
+      ${c && c.card && c.card['出處'] ? `<div class="small muted mt2">📖 觀念出處：${esc(String(c.card['出處']).replace(/[。\s]+$/, ''))}</div>` : ''}</div>`;
+  }).join('') + `<div class="row mt"><button class="btn btn-primary" style="flex:1" onclick="startPaper('${p.key}')">✏️ 作答這份考卷</button></div>`;
 }
 function startPaper(key){
   const u = unitOf(ST.unit), p = papersOf(u).find(x => x.key === key);
@@ -998,7 +1021,7 @@ function copyFlags(){
 /* ---------------- 路由 ---------------- */
 function render(){
   updateBadge();
-  ({ home: renderHome, cards: renderCards, card: renderCard, extra: renderExtra, setup: renderSetup, quiz: renderQuiz, wrong: renderWrong, weak: renderWeak, wq: renderWQ, flags: renderFlags, papers: renderPapers }[ST.view] || renderHome)();
+  ({ home: renderHome, cards: renderCards, card: renderCard, extra: renderExtra, setup: renderSetup, quiz: renderQuiz, wrong: renderWrong, weak: renderWeak, wq: renderWQ, flags: renderFlags, papers: renderPapers, paperview: renderPaperView }[ST.view] || renderHome)();
 }
 render();
 </script>
