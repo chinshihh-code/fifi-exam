@@ -144,6 +144,8 @@ label.ck:first-child{border-top:0}
 .cimg figcaption{font-size:.8rem;color:var(--muted);margin-top:.25rem}
 .expl .cimg img{max-height:300px}
 .chip-chk{background:var(--gold-soft);color:var(--gold)}
+.review{margin-top:.8rem;padding:.75rem .9rem;border-radius:12px;background:#fbf3e6;border:1px dashed #d9b98a;color:var(--ink)}.review .rv-h{font-size:.95rem}
+.rvmodal{position:fixed;inset:0;background:rgba(30,25,22,.55);z-index:70;display:flex;align-items:flex-start;justify-content:center;padding:4vh 1rem;overflow:auto}.rvbox{max-width:760px;width:100%;margin:0}
 .zoom{position:fixed;inset:0;background:rgba(30,25,22,.88);z-index:60;display:flex;align-items:center;justify-content:center;padding:1rem}
 .zoom img{max-width:100%;max-height:100%;background:#fff;border-radius:10px}
 .zoom .x{position:absolute;top:calc(.8rem + env(safe-area-inset-top,0px));right:1rem;color:#fff;font-size:1rem;font-weight:700;background:rgba(255,255,255,.18);border-radius:999px;padding:.4rem 1rem}
@@ -311,6 +313,31 @@ DATA.forEach(u => u.questions.forEach((q, i) => {
 }));
 const unitOf = id => DATA.find(u => u.id === id);
 const conceptOf = q => unitOf(q.unit).concepts.find(c => c.id === q.c);
+
+/* ---------- 答錯時的「回顧觀念」：提醒是哪個觀念沒搞懂，附自修／講義出處 ---------- */
+function rvPlain(h){ const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<br\s*\/?>/gi, ' ').replace(/<\/div>/gi, ' '); return (d.textContent || '').replace(/\s+/g, ' ').trim(); }
+function rvFirst(h){
+  const t = rvPlain(h); let dol = false;
+  for (let i = 0; i < t.length; i++){ const ch = t[i]; if (ch === '$') dol = !dol; else if (!dol && (ch === '。' || ch === '；') && i >= 12) return t.slice(0, i + 1); if (!dol && i >= 90 && (ch === '，' || ch === '、')) return t.slice(0, i) + '…'; }
+  return t;
+}
+function reviewBox(q){
+  const c = conceptOf(q); if (!c) return '';
+  const cd = c.card || {}, src = String(cd['出處'] || '').replace(/[。．\s]+$/, '');
+  return `<div class="review"><div class="rv-h">🔁 回顧觀念：<b>${esc(c.name)}</b> <span class="chip lv-${c.level}">${c.level}</span></div>
+    ${cd['說明'] ? `<div class="small mt2"><b>重點：</b>${esc(rvFirst(cd['說明']))}</div>` : ''}
+    ${src ? `<div class="small muted mt2">📖 出處：${esc(src)}</div>` : ''}
+    <button class="btn btn-soft btn-sm mt2" onclick="event.stopPropagation();openReview('${q.id}')">打開重點卡 ›</button></div>`;
+}
+function openReview(qid){
+  const q = Q_BY_ID[qid], c = q && conceptOf(q); if (!c) return;
+  const cd = c.card || {}, F = (k, lb) => cd[k] ? `<div class="field"><div class="lb">${lb}</div><div class="vl">${cd[k]}</div></div>` : '';
+  const d = document.createElement('div'); d.className = 'rvmodal';
+  d.innerHTML = `<div class="rvbox card" onclick="event.stopPropagation()"><div class="row"><span class="chip lv-${c.level}">${c.level}</span><span class="muted small">${esc(unitOf(q.unit).chapter)}</span><span style="flex:1"></span><button class="btn btn-line btn-sm" onclick="this.closest('.rvmodal').remove()">關閉 ✕</button></div>
+    <div class="h1 serif mt2">${esc(c.name)}</div>${F('說明', '說明')}${F('關鍵名詞', '關鍵名詞')}${F('因果／影響', '因果／影響')}${F('出處', '自修／講義出處')}${F('標示', '自修／講義標示')}</div>`;
+  d.onclick = () => d.remove(); document.body.appendChild(d);
+  if (typeof renderMath === 'function') renderMath(d);
+}
 
 let ST = { view: 'home', unit: (DATA.find(u => u.id === LS.get('SCI_UNIT', '')) || DATA[0] || {}).id, concept: null, extra: null, quiz: null };
 
@@ -687,6 +714,7 @@ function renderQuiz(){
       ${answered ? `<div class="expl ${ok ? 'ok' : 'bad'}">
         <div class="vd">${ok ? '答對了！' : `答錯了，正確答案是 (${'ABCD'[q.a]})`}</div>
         <div>${fmtE(q.e)}</div>
+        ${!ok ? reviewBox(q) : ''}
         ${(q.maps || []).map(m => `<figure class="cimg"><img src="img/${m}.jpg" alt="" onclick="zoom(this.src)" onload="setupInk()"><figcaption>課本對照：${esc(unitOf(q.unit).mapname[m])}</figcaption></figure>`).join('')}
         ${z.mode === 'wrong' && ok && WRONG[q.id] ? `<div class="small mt2">再答對 ${NEED_STREAK - WRONG[q.id].s} 次就能移出錯題本</div>` : ''}
         ${z.mode === 'wrong' && ok && !WRONG[q.id] ? `<div class="small mt2">🎉 已移出錯題本</div>` : ''}
@@ -897,7 +925,7 @@ function renderWrong(){
         ${q.img ? `<div class="qimg"><img src="img/${q.img}.jpg" alt="" onclick="zoom(this.src)"></div>` : ''}${q.fh || ''}
         <details class="mt2"><summary class="muted small" style="cursor:pointer">看答案與解析</summary>
           <div class="small mt2">${q.o.map((t, k) => `<div style="${k === q.a ? 'color:var(--sage-deep);font-weight:700' : ''}">(${'ABCD'[k]}) ${esc(t)}</div>`).join('')}</div>
-          <div class="expl ok small">${fmtE(q.e)}</div></details>
+          <div class="expl ok small">${fmtE(q.e)}</div>${reviewBox(q)}</details>
       </div>`).join('')}</div>`;
 }
 
@@ -928,7 +956,7 @@ function renderWQ(){
       ${q.img ? `<div class="qimg"><img src="img/${q.img}.jpg" alt="" onclick="zoom(this.src)" onload="setupInk()">${q.imgnote ? `<div class="imgnote">${esc(q.imgnote)}</div>` : ''}</div>` : ''}
       ${q.fh || ''}
       <div>${q.o.map((t, k) => `<div class="opt ${show ? (k === q.a ? 'ok' : 'dim') : ''}" style="cursor:default"><span class="k">${'ABCD'[k]}</span><span>${esc(t)}</span></div>`).join('')}</div>
-      ${show ? `<div class="expl ok"><div class="vd">正確答案 (${'ABCD'[q.a]})</div><div>${fmtE(q.e)}</div><div class="mt2">${flagBtn(q.id)}</div>
+      ${show ? `<div class="expl ok"><div class="vd">正確答案 (${'ABCD'[q.a]})</div><div>${fmtE(q.e)}</div><div class="mt2">${flagBtn(q.id)}</div>${reviewBox(q)}
         ${(q.maps || []).map(m => `<figure class="cimg"><img src="img/${m}.jpg" alt="" onclick="zoom(this.src)" onload="setupInk()"><figcaption>課本對照：${esc(u.mapname[m])}</figcaption></figure>`).join('')}</div>` : ''}
     `, 'card')}
     <div class="row mt">
