@@ -98,7 +98,7 @@ pre.flow{background:var(--cream);border-radius:14px;padding:.8rem;overflow-x:aut
 .prog i{display:block;height:100%;background:var(--rose);transition:width .3s}
 .ctx{background:var(--cream);border-radius:14px;padding:.75rem .9rem;font-size:.92rem;color:var(--ink-2);margin-bottom:.7rem;white-space:pre-line}
 .ctx .lb,.fig .lb{font-size:.76rem;font-weight:700;color:var(--clay-deep);display:block;margin-bottom:.15rem}
-.fig{background:var(--sage-soft);border-radius:14px;padding:.75rem .9rem;font-size:.92rem;color:var(--sage-deep);margin:.7rem 0}
+.fig{background:var(--sage-soft);border-radius:14px;padding:.75rem .9rem;font-size:.92rem;color:var(--sage-deep);margin:.7rem 0;white-space:pre-line}
 .fig .lb{color:var(--sage-deep)}
 .qtext{font-size:1.12rem;font-weight:600;line-height:1.75;white-space:pre-line}
 .imgnote{font-size:.76rem;color:var(--muted);margin-top:.2rem}
@@ -669,7 +669,7 @@ function renderPaperView(){
       ${q.fig ? `<div class="fig"><span class="lb">圖表內容</span>${esc(q.fig)}</div>` : ''}
       ${q.img ? `<div class="qimg"><img src="img/${q.img}.jpg" alt="" onclick="zoom(this.src)"></div>` : ''}${q.fh || ''}
       <div class="small mt2">${q.o.map((t, k) => `<div style="${k === q.a ? 'color:var(--sage-deep);font-weight:700' : ''}">(${'ABCD'[k]}) ${esc(t)}${k === q.a ? ' ✔' : ''}</div>`).join('')}</div>
-      <div class="expl ok small"><div class="vd">正確答案 (${'ABCD'[q.a]})</div>${esc(q.e)}</div>
+      <div class="expl ok small"><div class="vd">正確答案 (${'ABCD'[q.a]})</div>${esc(q.e).replace(/\n/g, '<br>')}</div>
       ${c && c.card && c.card['出處'] ? `<div class="small muted mt2">📖 觀念出處：${esc(String(c.card['出處']).replace(/[。\s]+$/, ''))}</div>` : ''}</div>`;
   }).join('') + `<div class="row mt"><button class="btn btn-primary" style="flex:1" onclick="startPaper('${p.key}')">✏️ 作答這份考卷</button></div>`;
 }
@@ -758,7 +758,7 @@ function renderQuiz(){
       }).join('')}</div>
       ${answered ? `<div class="expl ${ok ? 'ok' : 'bad'}">
         <div class="vd">${ok ? '答對了！' : `答錯了，正確答案是 (${'ABCD'[q.a]})`}</div>
-        <div>${esc(q.e)}</div>
+        <div>${esc(q.e).replace(/\n/g, '<br>')}</div>
         ${!ok ? reviewBox(q) : ''}
         ${(q.maps || []).map(m => `<figure class="cimg"><img src="img/${m}.jpg" alt="" onclick="zoom(this.src)" onload="setupInk()"><figcaption>課本對照：${esc(unitOf(q.unit).mapname[m])}</figcaption></figure>`).join('')}
         ${z.mode === 'wrong' && ok && WRONG[q.id] ? `<div class="small mt2">再答對 ${NEED_STREAK - WRONG[q.id].s} 次就能移出錯題本</div>` : ''}
@@ -953,7 +953,7 @@ function renderWrong(){
         ${q.img ? `<div class="qimg"><img src="img/${q.img}.jpg" alt="" onclick="zoom(this.src)"></div>` : ''}${q.fh || ''}
         <details class="mt2"><summary class="muted small" style="cursor:pointer">看答案與解析</summary>
           <div class="small mt2">${q.o.map((t, k) => `<div style="${k === q.a ? 'color:var(--sage-deep);font-weight:700' : ''}">(${'ABCD'[k]}) ${esc(t)}</div>`).join('')}</div>
-          <div class="expl ok small">${esc(q.e)}</div>${reviewBox(q)}</details>
+          <div class="expl ok small">${esc(q.e).replace(/\n/g, '<br>')}</div>${reviewBox(q)}</details>
       </div>`).join('')}</div>`;
 }
 
@@ -984,7 +984,7 @@ function renderWQ(){
       ${q.img ? `<div class="qimg"><img src="img/${q.img}.jpg" alt="" onclick="zoom(this.src)" onload="setupInk()">${q.imgnote ? `<div class="imgnote">${esc(q.imgnote)}</div>` : ''}</div>` : ''}
       ${q.fh || ''}
       <div>${q.o.map((t, k) => `<div class="opt ${show ? (k === q.a ? 'ok' : 'dim') : ''}" style="cursor:default"><span class="k">${'ABCD'[k]}</span><span>${esc(t)}</span></div>`).join('')}</div>
-      ${show ? `<div class="expl ok"><div class="vd">正確答案 (${'ABCD'[q.a]})</div><div>${esc(q.e)}</div><div class="mt2">${flagBtn(q.id)}</div>${reviewBox(q)}
+      ${show ? `<div class="expl ok"><div class="vd">正確答案 (${'ABCD'[q.a]})</div><div>${esc(q.e).replace(/\n/g, '<br>')}</div><div class="mt2">${flagBtn(q.id)}</div>${reviewBox(q)}
         ${(q.maps || []).map(m => `<figure class="cimg"><img src="img/${m}.jpg" alt="" onclick="zoom(this.src)" onload="setupInk()"><figcaption>課本對照：${esc(u.mapname[m])}</figcaption></figure>`).join('')}</div>` : ''}
     `, 'card')}
     <div class="row mt">
