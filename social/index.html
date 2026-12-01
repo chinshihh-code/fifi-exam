@@ -388,8 +388,8 @@ function renderHome(){
   setTitle('社會科段考複習');
   const u = unitOf(ST.unit);
   if (!u){ $('#app').innerHTML = '<div class="card empty">還沒有資料</div>'; return; }
-  const qs = u.questions;
-  const wrongN = qs.filter(q => WRONG[q.id]).length;
+  const qs = u.questions.filter(inCard);
+  const wrongN = u.questions.filter(q => WRONG[q.id]).length;
   const done = qs.filter(q => STAT[q.id]).length;
   const repN = qs.filter(q => q.rep).length;
   const units = DATA.map(x => `<button class="pill ${x.id === ST.unit ? 'on' : ''}" onclick="ST.unit='${x.id}';LS.set('SOCIAL_UNIT','${x.id}');SETUP.cs=null;WF='all';render()">${esc(x.subject)}・${esc(x.chapter)}</button>`).join('');
@@ -438,7 +438,9 @@ function renderHome(){
 function lastOk(id){ const s = STAT[id]; if (!s) return null; if (s.l === 0 || s.l === 1) return s.l; const w = WRONG[id]; if (w) return w.s > 0 ? 1 : 0; return s.r > 0 ? 1 : 0; }
 function qStat(qs){ const tried = qs.filter(q => STAT[q.id]); const right = tried.filter(q => lastOk(q.id) === 1).length; return { total: qs.length, tried: tried.length, right, rate: tried.length ? Math.round(right / tried.length * 100) : null }; }
 function statTxt(st){ return `已做 ${st.tried} / ${st.total} 題${st.tried ? `・答對 ${st.right} 題（${st.rate}%）` : ''}`; }
-function conceptStat(u, c){ return qStat(u.questions.filter(q => q.c === c.id)); }
+// 115 年考卷與舊題重複的題目（q.dup＝保留的那一題），只在「依考卷練習」出現，重點卡、自選測驗不重複出題
+const inCard = q => !q.dup;
+function conceptStat(u, c){ return qStat(u.questions.filter(q => q.c === c.id && inCard(q))); }
 /* ---------------- 熟練度 ---------------- */
 // SOCIAL_MASTER：{ 'c:章:觀念' 或 'x:章:總整理頁:段落': 0 不熟 / 1 有點熟 / 2 熟了 }
 let MASTER = LS.get('SOCIAL_MASTER', {});
@@ -515,7 +517,7 @@ function renderCard(){
   inkSetCtx({ view: 'card', key: `ink:card:${u.id}:${c.id}`, rerender: renderCard });
   const cd = c.card || {};
   const F = (k, lb) => cd[k] ? `<div class="field"><div class="lb">${lb}</div><div class="vl">${cd[k]}</div></div>` : '';
-  const qs = u.questions.filter(q => q.c === c.id);
+  const qs = u.questions.filter(q => q.c === c.id && inCard(q));
   const s = conceptStat(u, c);
   const idx = u.concepts.findIndex(x => x.id === c.id);
   const prev = u.concepts[idx - 1], next = u.concepts[idx + 1];
@@ -564,7 +566,7 @@ function renderWeak(){
   setTitle('我的不熟', 'home');
   const u = unitOf(ST.unit);
   const { cs, xs } = weakItems(u), sug = suggestions(u);
-  const qs = u.questions.filter(q => cs.some(c => c.id === q.c));
+  const qs = u.questions.filter(q => inCard(q) && cs.some(c => c.id === q.c));
   const sortV = (a, b) => mGet(cKey(u, a)) - mGet(cKey(u, b));
   $('#app').innerHTML = `
     <div class="card">
@@ -603,7 +605,7 @@ function renderSetup(){
         <button class="btn btn-soft btn-sm" onclick="setMust()">只選必考</button></div></div>
       ${secList(u).length ? `<div class="row mt2"><span class="muted small">只選節次</span>${secList(u).map(k => `<button class="pill ${secOn(u, k) ? 'on' : ''}" onclick="setSec('${k}')">${esc(k)}</button>`).join('')}</div>` : ''}
       <div class="mt2">${u.concepts.map(c => `<label class="ck"><input type="checkbox" class="cb" ${SETUP.cs.has(c.id) ? 'checked' : ''} onchange="toggleC('${c.id}',this.checked)">
-        <span style="flex:1">${secChip(u, c)} ${esc(c.name)}</span><span class="chip lv-${c.level}">${c.level}</span><span class="muted small" style="width:3.2em;text-align:right">${u.questions.filter(q => q.c === c.id).length} 題</span></label>`).join('')}</div>
+        <span style="flex:1">${secChip(u, c)} ${esc(c.name)}</span><span class="chip lv-${c.level}">${c.level}</span><span class="muted small" style="width:3.2em;text-align:right">${u.questions.filter(q => q.c === c.id && inCard(q)).length} 題</span></label>`).join('')}</div>
     </div>
     <div class="card mt">
       <div class="h2">題目來源</div>
@@ -615,7 +617,7 @@ function renderSetup(){
     <button class="btn btn-primary btn-block mt" ${pool.length ? '' : 'disabled'} onclick="startSetup()">開始測驗（${SETUP.n && SETUP.n < pool.length ? SETUP.n : pool.length} 題）</button>`;
 }
 function setupPool(u){
-  return u.questions.filter(q => SETUP.cs.has(q.c) && (q.st === '仿題' ? SETUP.mock : (SETUP.src === 'all' || q.st === SETUP.src)));
+  return u.questions.filter(q => inCard(q) && SETUP.cs.has(q.c) && (q.st === '仿題' ? SETUP.mock : (SETUP.src === 'all' || q.st === SETUP.src)));
 }
 function toggleC(id, on){ on ? SETUP.cs.add(id) : SETUP.cs.delete(id); renderSetup(); }
 function setAll(on){ const u = unitOf(ST.unit); SETUP.cs = new Set(on ? u.concepts.map(c => c.id) : []); renderSetup(); }
@@ -642,7 +644,7 @@ function pickRep(uid){
   const u = unitOf(uid);
   // 依觀念熱度排序，同觀念內打散
   const order = u.concepts.map(c => c.id);
-  return order.flatMap(cid => shuffle(u.questions.filter(q => q.rep && q.c === cid)));
+  return order.flatMap(cid => shuffle(u.questions.filter(q => q.rep && inCard(q) && q.c === cid)));
 }
 
 function renderPapers(){
