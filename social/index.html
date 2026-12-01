@@ -276,7 +276,8 @@ function papersOf(u){
     const m = map[p.key] = map[p.key] || { ...p, qs: [], parts: [] };
     m.qs = m.qs.concat(p.qs); m.parts.push({ ch: v.chapter, n: p.qs.length });
   }));
-  let ps = Object.values(map).filter(p => p.parts.some(x => x.ch === u.chapter)).sort((a, b) => a.ord - b.ord);
+  // 橫跨兩章的綜合卷（卷6）只列在最後一章（第四章）；題目資料仍留在各自章節（重點卡、回顧觀念不受影響）
+  let ps = Object.values(map).filter(p => p.parts[p.parts.length - 1].ch === u.chapter).sort((a, b) => a.ord - b.ord);
   // 依考卷練習以 115 年考卷為主；114 年的題目只放在重點卡（觀念練習、常見考法）裡。這一章還沒有 115 卷時，暫時列出 114 卷
   if (ps.some(p => p.yr === 115)) ps = ps.filter(p => p.yr !== 114);
   ps.forEach(p => { if (p.parts.length > 1 && !(p.qs[0] && p.qs[0].pk)) p.qs = sortPaper(p.qs); });
