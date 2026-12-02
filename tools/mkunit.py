@@ -101,7 +101,8 @@ def build(spec):
         pids = [q['id'] for q in qs if q['c'] == c['id'] and q['st'] == '考卷' and not q.get('yr')]
         if pids: c['clusters'].append(dict(t='段考卷題目', n=len(pids), ids=pids))
         nids = [q['id'] for q in qs if q['c'] == c['id'] and q.get('yr') == 115 and not q.get('dup')]
-        if nids: c['clusters'].append(dict(t='115 年段考卷新題', n=len(nids), ids=nids))
+        has114 = any(q['st'] == '考卷' and not q.get('yr') for q in qs)   # 只有 115 卷的新單元 → 叫「115 年段考卷題目」
+        if nids: c['clusters'].append(dict(t='115 年段考卷新題' if has114 else '115 年段考卷題目', n=len(nids), ids=nids))
         c['clusters'] = [k for k in c['clusters'] if k['n']]
         if not c['sec']: del c['sec']
     ns['concepts'].sort(key=lambda c: -c['n'])
