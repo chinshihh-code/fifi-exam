@@ -23,7 +23,7 @@ import json, re, sys, os, glob, hashlib, collections
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUBJ = {  # 科目資料夾: (全域變數, 資料檔前綴)
     'math': 'MATH_DATA', 'science': 'SCI_DATA', 'social': 'SOCIAL_DATA', 'chinese': 'CHI_DATA'}
-KIND = {'選擇': 0, '填充': 1, '計算': 2, '題組': 3, '非選': 4, 'B填充': 5}
+KIND = {'選擇': 0, '填充': 1, '計算': 2, '題組': 3, '非選': 4, 'B填充': 5, '進階': 6, '素養': 7, '活用': 8}
 
 
 def build(spec):
