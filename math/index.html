@@ -148,6 +148,8 @@ label.ck:first-child{border-top:0}
 .expl .cimg img{max-height:300px}
 .chip-ls{background:#efe6f3;color:#6d4a7d}
 .chip-chk{background:var(--gold-soft);color:var(--gold)}
+.srcpg{margin-top:.55rem}.srcpg .btn.on{background:var(--sage-deep);color:#fff}
+.srcview iframe{display:block;width:100%;aspect-ratio:.72;max-height:85vh;border:1px solid var(--line);border-radius:12px;background:#fff;margin-top:.5rem}
 .review{margin-top:.8rem;padding:.75rem .9rem;border-radius:12px;background:#fbf3e6;border:1px dashed #d9b98a;color:var(--ink)}.review .rv-h{font-size:.95rem}
 .rvmodal{position:fixed;inset:0;background:rgba(30,25,22,.55);z-index:70;display:flex;align-items:flex-start;justify-content:center;padding:4vh 1rem;overflow:auto}.rvbox{max-width:760px;width:100%;margin:0}
 .zoom{position:fixed;inset:0;background:rgba(30,25,22,.88);z-index:60;display:flex;align-items:center;justify-content:center;padding:1rem}
@@ -241,6 +243,7 @@ function offlineNote(){
   return `<p class="muted small" style="text-align:center;margin-top:1.2rem">${ok ? '📶 已可離線使用' : '⏳ 正在下載離線資料，請保持連網一下'}</p>`;
 }
 </script>
+<script src="data/srcpages.js"></script>
 <script src="data/m2-2.js"></script>
 <script src="data/m2-3.js"></script>
 <script src="data/m3-1.js"></script>
@@ -354,6 +357,30 @@ DATA.forEach(u => u.questions.forEach((q, i) => {
 const unitOf = id => DATA.find(u => u.id === id);
 const conceptOf = q => unitOf(q.unit).concepts.find(c => c.id === q.c);
 
+/* ---------- 看出處：出處文字裡的頁碼 → Drive 單頁 PDF（對照表在 data/srcpages.js） ---------- */
+function srcPages(t){
+  const S = window.SRC_PAGES || {}, out = [], seen = {}; let bk = '';
+  String(t || '').replace(/<[^>]*>/g, '').split(/[；;]/).forEach(seg => {
+    if (/自修/.test(seg)) bk = '自修'; else if (/講義/.test(seg)) bk = '講義'; else if (/卷|課本/.test(seg)) bk = '';
+    if (!bk) return;
+    seg.replace(/第\s*(\d+)\s*(?:[～~－-]\s*(\d+)\s*)?頁/g, (m, a, b) => {
+      for (let p = +a; p <= +(b || a) && p - a < 20; p++){ const k = bk + '|' + p; if (S[k] && !seen[k]) { seen[k] = 1; out.push([bk, p, S[k]]); } }
+    });
+  });
+  return out;
+}
+function srcPagesHTML(t){
+  const ps = srcPages(t); if (!ps.length) return '';
+  return `<div class="srcpg" onclick="event.stopPropagation()"><div class="row" style="flex-wrap:wrap;gap:.35rem"><span class="small muted">看出處：</span>${ps.map(([b, p, id]) => `<button class="btn btn-soft btn-sm" data-id="${id}" onclick="toggleSrc(this)">📄 ${b} p.${p}</button>`).join('')}</div><div class="srcview"></div></div>`;
+}
+function toggleSrc(btn){
+  const box = btn.closest('.srcpg'), v = box.querySelector('.srcview'), on = btn.classList.contains('on');
+  box.querySelectorAll('button.on').forEach(b => b.classList.remove('on'));
+  if (on) { v.innerHTML = ''; return; }
+  btn.classList.add('on');
+  const id = btn.dataset.id;
+  v.innerHTML = `<iframe src="https://drive.google.com/file/d/${id}/preview" title="自修／講義出處" loading="lazy"></iframe><div class="small muted mt2">頁面沒出現？<a href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener">在新分頁開啟</a>（需要網路）</div>`;
+}
 /* ---------- 答錯時的「回顧觀念」：提醒是哪個觀念沒搞懂，附自修／講義出處 ---------- */
 function rvPlain(h){ const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<br\s*\/?>/gi, ' ').replace(/<\/div>/gi, ' '); return (d.textContent || '').replace(/\s+/g, ' ').trim(); }
 function rvFirst(h){
@@ -366,7 +393,7 @@ function reviewBox(q){
   const cd = c.card || {}, src = String(cd['出處'] || '').replace(/[。．\s]+$/, '');
   return `<div class="review"><div class="rv-h">🔁 回顧觀念：<b>${esc(c.name)}</b> <span class="chip lv-${c.level}">${c.level}</span></div>
     ${cd['說明'] ? `<div class="small mt2"><b>重點：</b>${esc(rvFirst(cd['說明']))}</div>` : ''}
-    ${src ? `<div class="small muted mt2">📖 出處：${esc(src)}</div>` : ''}
+    ${src ? `<div class="small muted mt2">📖 出處：${esc(src)}</div>${srcPagesHTML(src)}` : ''}
     <button class="btn btn-soft btn-sm mt2" onclick="event.stopPropagation();openReview('${q.id}')">打開重點卡 ›</button></div>`;
 }
 function openReview(qid){
@@ -374,7 +401,7 @@ function openReview(qid){
   const cd = c.card || {}, F = (k, lb) => cd[k] ? `<div class="field"><div class="lb">${lb}</div><div class="vl">${cd[k]}</div></div>` : '';
   const d = document.createElement('div'); d.className = 'rvmodal';
   d.innerHTML = `<div class="rvbox card" onclick="event.stopPropagation()"><div class="row"><span class="chip lv-${c.level}">${c.level}</span><span class="muted small">${esc(unitOf(q.unit).chapter)}</span><span style="flex:1"></span><button class="btn btn-line btn-sm" onclick="this.closest('.rvmodal').remove()">關閉 ✕</button></div>
-    <div class="h1 serif mt2">${esc(c.name)}</div>${F('說明', '說明')}${F('關鍵名詞', '關鍵名詞')}${F('因果／影響', '因果／影響')}${F('出處', '自修／講義出處')}${F('標示', '自修／講義標示')}</div>`;
+    <div class="h1 serif mt2">${esc(c.name)}</div>${F('說明', '說明')}${F('關鍵名詞', '關鍵名詞')}${F('因果／影響', '因果／影響')}${F('出處', '自修／講義出處')}${srcPagesHTML(cd['出處'])}${F('標示', '自修／講義標示')}</div>`;
   d.onclick = () => d.remove(); document.body.appendChild(d);
   if (typeof renderMath === 'function') renderMath(d);
 }
@@ -569,6 +596,7 @@ function renderCard(){
       <div>${F('說明', '說明')}${F('關鍵名詞', '關鍵名詞')}${F('因果／影響', '因果／影響')}
       ${cd['標示'] ? `<div class="field"><div class="lb">自修／講義標示</div><div class="vl small muted">${cd['標示']}</div></div>` : ''}</div>
       </div>`, 'card')}
+    ${cd['出處'] ? `<div class="card mt"><div class="field" style="margin:0"><div class="lb">自修／講義出處</div><div class="vl small">${cd['出處']}</div></div>${srcPagesHTML(cd['出處'])}</div>` : ''}
     <div class="card mt">${mBar(cKey(u, c))}</div>
     ${c.clusters.length ? `<div class="card mt">
       <div class="h2">常見考法</div>
@@ -711,7 +739,7 @@ function renderPaperView(){
       ${q.img ? `<div class="qimg"><img src="img/${q.img}.jpg" alt="" onclick="zoom(this.src)"></div>` : ''}${q.fh || ''}
       ${q.fill ? `<div class="fillans"><span class="lb">答案</span>${q.ans}</div>` : `<div class="small mt2">${q.o.map((t, k) => `<div style="${k === q.a ? 'color:var(--sage-deep);font-weight:700' : ''}">(${'ABCD'[k]}) ${esc(t)}${k === q.a ? ' ✔' : ''}</div>`).join('')}</div>`}
       <div class="expl ok small"><div class="vd">${q.fill ? '詳解' : `正確答案 (${'ABCD'[q.a]})`}</div>${fmtE(q.e)}</div>
-      ${c && c.card && c.card['出處'] ? `<div class="small muted mt2">📖 觀念出處：${esc(String(c.card['出處']).replace(/[。\s]+$/, ''))}</div>` : ''}</div>`;
+      ${c && c.card && c.card['出處'] ? `<div class="small muted mt2">📖 觀念出處：${esc(String(c.card['出處']).replace(/[。\s]+$/, ''))}</div>${srcPagesHTML(c.card['出處'])}` : ''}</div>`;
   }).join('') + `<div class="row mt"><button class="btn btn-primary" style="flex:1" onclick="startPaper('${p.key}')">✏️ 作答這份考卷</button></div>`;
 }
 function startPaper(key){
