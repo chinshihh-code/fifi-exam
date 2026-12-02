@@ -274,7 +274,7 @@ const secList = u => { const t = u.secs || SEC_T[u.id] || {}; const ks = Object.
 
 // 考卷：依每題出處整理（翰林 A／B／C 卷、金安、大魔王卷），題目照原卷順序
 function paperOf(q){
-  if (q.pk) return { key: q.pk, name: q.pname, ord: q.pord || 0 };
+  if (q.pk) return { key: q.pk, name: q.pname, ord: q.pord || 0, yr: q.yr || 114 };
   const s = String(q.src || '').replace(/^考卷\s*/, '');
   let m = s.match(/翰林社會2上\s*([ABC])卷\s*(?:第\s*(\d+)\s*卷|卷\s*(\d+))/);
   if (m){ const v = m[2] || m[3]; return { key: `hl-${m[1]}-${v}`, name: `翰林 ${m[1]}卷・卷${v}`, ord: 100 + v * 10 + 'ABC'.indexOf(m[1]) }; }
@@ -283,11 +283,25 @@ function paperOf(q){
   if (/^大魔王卷/.test(s)) return { key: 'boss', name: '大魔王卷', ord: 900 };
   return null;
 }
-function papersOf(u){
+function papersOfUnit(u){
   const map = {};
   u.questions.forEach(q => { if (q.st === '仿題') return; const p = paperOf(q); if (!p) return; (map[p.key] = map[p.key] || { ...p, qs: [] }).qs.push(q); });
   const ps = Object.values(map).sort((a, b) => a.ord - b.ord);
   ps.forEach(p => { if (p.qs[0] && p.qs[0].pk) return; p.qs = p.key === 'boss' && u.boss ? u.boss.ids.map(id => p.qs.find(q => q.id === id)).filter(Boolean).concat(p.qs.filter(q => !u.boss.ids.includes(q.id))) : sortPaper(p.qs); });
+  return ps;
+}
+// 115 年綜合卷（例如卷15）橫跨數個單元：同科各單元的部分合併成完整一份，只列在最後一個單元；題目資料仍放各自單元
+// 依考卷練習：這個單元一有 115 卷，就只列 115 卷（114 卷題目留在重點卡）
+function papersOf(u){
+  const map = {};
+  DATA.filter(v => v.subject === u.subject).forEach(v => papersOfUnit(v).forEach(p => {
+    if (p.yr !== 115 && v !== u) return;
+    const m = map[p.key] = map[p.key] || { ...p, qs: [], parts: [] };
+    m.qs = m.qs.concat(p.qs); m.parts.push({ ch: v.chapter, n: p.qs.length, u: v.id });
+  }));
+  let ps = Object.values(map).filter(p => p.parts[p.parts.length - 1].u === u.id).sort((a, b) => a.ord - b.ord);
+  if (ps.some(p => p.yr === 115)) ps = ps.filter(p => p.yr !== 114);
+  ps.forEach(p => { if (p.parts.length > 1) p.qs.sort((a, b) => (a.pno || 0) - (b.pno || 0)); });
   return ps;
 }
 // 原卷順序：選擇題（第 N 題）→ 題組 → 進階思考題／實戰模擬題（含重新從第 1 題編號的第二段）
@@ -410,7 +424,7 @@ function renderHome(){
   setTitle('數學段考複習');
   const u = unitOf(ST.unit);
   if (!u){ $('#app').innerHTML = '<div class="card empty">還沒有資料</div>'; return; }
-  const qs = u.questions;
+  const qs = u.questions.filter(inCard);
   const wrongN = qs.filter(q => WRONG[q.id]).length;
   const done = qs.filter(q => STAT[q.id]).length;
   const repN = qs.filter(q => q.rep).length;
@@ -462,7 +476,8 @@ function renderHome(){
 function lastOk(id){ const s = STAT[id]; if (!s) return null; if (s.l === 0 || s.l === 1) return s.l; const w = WRONG[id]; if (w) return w.s > 0 ? 1 : 0; return s.r > 0 ? 1 : 0; }
 function qStat(qs){ const tried = qs.filter(q => STAT[q.id]); const right = tried.filter(q => lastOk(q.id) === 1).length; return { total: qs.length, tried: tried.length, right, rate: tried.length ? Math.round(right / tried.length * 100) : null }; }
 function statTxt(st){ return `已做 ${st.tried} / ${st.total} 題${st.tried ? `・答對 ${st.right} 題（${st.rate}%）` : ''}`; }
-function conceptStat(u, c){ return qStat(u.questions.filter(q => q.c === c.id)); }
+const inCard = q => !q.dup;   // 115 卷與舊題相同的（dup）只出現在依考卷練習／整份解析
+function conceptStat(u, c){ return qStat(u.questions.filter(q => q.c === c.id && inCard(q))); }
 /* ---------------- 熟練度 ---------------- */
 // MATH_MASTER：{ 'c:章:觀念' 或 'x:章:總整理頁:段落': 0 不熟 / 1 有點熟 / 2 熟了 }
 let MASTER = LS.get('MATH_MASTER', {});
@@ -539,7 +554,7 @@ function renderCard(){
   inkSetCtx({ view: 'card', key: `ink:card:${u.id}:${c.id}`, rerender: renderCard });
   const cd = c.card || {};
   const F = (k, lb) => cd[k] ? `<div class="field"><div class="lb">${lb}</div><div class="vl">${cd[k]}</div></div>` : '';
-  const qs = u.questions.filter(q => q.c === c.id);
+  const qs = u.questions.filter(q => q.c === c.id && inCard(q));
   const s = conceptStat(u, c);
   const idx = u.concepts.findIndex(x => x.id === c.id);
   const prev = u.concepts[idx - 1], next = u.concepts[idx + 1];
@@ -560,7 +575,7 @@ function renderCard(){
       <div class="mt2">${c.clusters.map((k, i) => `<button class="cluster clbtn" onclick="startCluster('${c.id}',${i})"><span>${esc(k.t)}</span><b class="muted">${statTxt(qStat(k.ids.map(id => Q_BY_ID[id]).filter(Boolean))).replace(/^已做 \d+ \/ /, '').replace(/・答對.*/, '')} ›</b></button>`).join('')}</div>
     </div>` : ''}
     <div class="row mt">
-      <button class="btn btn-primary" style="flex:1" onclick="startQuiz(shuffle(unitOf('${u.id}').questions.filter(q=>q.c==='${c.id}')),'${esc(c.name)}')">練這個觀念（${qs.length} 題）</button>
+      <button class="btn btn-primary" style="flex:1" onclick="startQuiz(shuffle(unitOf('${u.id}').questions.filter(q=>q.c==='${c.id}'&&inCard(q))),'${esc(c.name)}')">練這個觀念（${qs.length} 題）</button>
     </div>
     <div class="row mt">
       ${prev ? `<button class="btn btn-line btn-sm" onclick="go('card',{concept:'${prev.id}'})">‹ 上一個</button>` : ''}
@@ -588,14 +603,14 @@ function renderWeak(){
   setTitle('我的不熟', 'home');
   const u = unitOf(ST.unit);
   const { cs, xs } = weakItems(u), sug = suggestions(u);
-  const qs = u.questions.filter(q => cs.some(c => c.id === q.c));
+  const qs = u.questions.filter(q => inCard(q) && cs.some(c => c.id === q.c));
   const sortV = (a, b) => mGet(cKey(u, a)) - mGet(cKey(u, b));
   $('#app').innerHTML = `
     <div class="card">
       <div class="muted small">${esc(u.subject)}・${esc(u.chapter)}</div>
       <div class="row" style="justify-content:space-between;margin-top:.2rem">
         <div><span class="big serif" style="color:var(--rose-deep)">${cs.length + xs.length}</span> <span class="muted">項待加強</span></div>
-        <button class="btn btn-primary" ${qs.length ? '' : 'disabled'} onclick="startQuiz(shuffle(unitOf('${u.id}').questions.filter(q=>weakItems(unitOf('${u.id}')).cs.some(c=>c.id===q.c))),'練不熟觀念','weak')">練不熟觀念的題目（${qs.length} 題）</button>
+        <button class="btn btn-primary" ${qs.length ? '' : 'disabled'} onclick="startQuiz(shuffle(unitOf('${u.id}').questions.filter(q=>inCard(q)&&weakItems(unitOf('${u.id}')).cs.some(c=>c.id===q.c))),'練不熟觀念','weak')">練不熟觀念的題目（${qs.length} 題）</button>
       </div>
       <div class="muted small mt2">在重點卡、總整理按「不熟」或「有點熟」就會出現在這裡；按「熟了」就會移出。</div>
     </div>
@@ -627,7 +642,7 @@ function renderSetup(){
         <button class="btn btn-soft btn-sm" onclick="setMust()">只選必考</button></div></div>
       ${secList(u).length ? `<div class="row mt2"><span class="muted small">只選節次</span>${secList(u).map(k => `<button class="pill ${secOn(u, k) ? 'on' : ''}" onclick="setSec('${k}')">${esc(k)}</button>`).join('')}</div>` : ''}
       <div class="mt2">${u.concepts.map(c => `<label class="ck"><input type="checkbox" class="cb" ${SETUP.cs.has(c.id) ? 'checked' : ''} onchange="toggleC('${c.id}',this.checked)">
-        <span style="flex:1">${secChip(u, c)} ${esc(c.name)}</span><span class="chip lv-${c.level}">${c.level}</span><span class="muted small" style="width:3.2em;text-align:right">${u.questions.filter(q => q.c === c.id).length} 題</span></label>`).join('')}</div>
+        <span style="flex:1">${secChip(u, c)} ${esc(c.name)}</span><span class="chip lv-${c.level}">${c.level}</span><span class="muted small" style="width:3.2em;text-align:right">${u.questions.filter(q => q.c === c.id && inCard(q)).length} 題</span></label>`).join('')}</div>
     </div>
     <div class="card mt">
       <div class="h2">題目來源</div>
@@ -639,7 +654,7 @@ function renderSetup(){
     <button class="btn btn-primary btn-block mt" ${pool.length ? '' : 'disabled'} onclick="startSetup()">開始測驗（${SETUP.n && SETUP.n < pool.length ? SETUP.n : pool.length} 題）</button>`;
 }
 function setupPool(u){
-  return u.questions.filter(q => SETUP.cs.has(q.c) && (q.st === '仿題' ? SETUP.mock : (SETUP.src === 'all' || q.st === SETUP.src)));
+  return u.questions.filter(q => inCard(q) && SETUP.cs.has(q.c) && (q.st === '仿題' ? SETUP.mock : (SETUP.src === 'all' || q.st === SETUP.src)));
 }
 function toggleC(id, on){ on ? SETUP.cs.add(id) : SETUP.cs.delete(id); renderSetup(); }
 function setAll(on){ const u = unitOf(ST.unit); SETUP.cs = new Set(on ? u.concepts.map(c => c.id) : []); renderSetup(); }
@@ -667,19 +682,36 @@ function pickRep(uid){
   const u = unitOf(uid);
   // 依觀念熱度排序，同觀念內打散
   const order = u.concepts.map(c => c.id);
-  return order.flatMap(cid => shuffle(u.questions.filter(q => q.rep && q.c === cid)));
+  return order.flatMap(cid => shuffle(u.questions.filter(q => q.rep && inCard(q) && q.c === cid)));
 }
 
 function renderPapers(){
   setTitle('依考卷練習', 'home');
   const u = unitOf(ST.unit), ps = papersOf(u);
-  $('#app').innerHTML = `<div class="muted small">${esc(u.subject)}・${esc(u.chapter)}　只列出這一章的題目，照原卷題號排列</div>` + ps.map(p => {
+  $('#app').innerHTML = `<div class="muted small">${esc(u.subject)}・${esc(u.chapter)}　照原卷題號排列（跨單元的綜合卷會合併成一份，列在最後一個單元）</div>` + ps.map(p => {
     const st = qStat(p.qs), tried = { length: st.tried };
     const wr = p.qs.filter(q => WRONG[q.id]).length;
-    return `<button class="paper" onclick="startPaper('${p.key}')"><span class="ico" style="font-size:1.4rem">${p.key === 'boss' ? '👹' : '📄'}</span>
-      <span style="flex:1"><b>${esc(p.name)}</b><br><span class="muted small">${statTxt(st)}${wr ? `・錯題 ${wr}` : ''}</span>
-      <span class="bar" style="display:block"><i style="width:${Math.round(tried.length / p.qs.length * 100)}%"></i></span></span><span class="muted">›</span></button>`;
-  }).join('');
+    return `<div class="paper" style="cursor:default"><span class="ico" style="font-size:1.4rem">${p.key === 'boss' ? '👹' : '📄'}</span>
+      <span style="flex:1"><b>${esc(p.name)}</b><br><span class="muted small">${p.parts.length > 1 ? p.parts.map(x => `${esc(x.ch)} ${x.n} 題`).join('＋') + '・' : ''}${statTxt(st)}${wr ? `・錯題 ${wr}` : ''}</span>
+      <span class="bar" style="display:block"><i style="width:${Math.round(tried.length / p.qs.length * 100)}%"></i></span>
+      <span class="row mt2"><button class="btn btn-primary btn-sm" onclick="startPaper('${p.key}')">✏️ 作答</button><button class="btn btn-soft btn-sm" onclick="go('paperview',{pv:'${p.key}'})">📖 整份解析</button></span></span></div>`;
+  }).join('') + (ps.some(p => p.yr === 115) ? `<div class="muted small mt">※ 114 年考卷的題目放在各觀念的重點卡裡（練這個觀念、常見考法）。</div>` : '');
+}
+function renderPaperView(){
+  setTitle('整份解析', 'papers');
+  const u = unitOf(ST.unit), p = papersOf(u).find(x => x.key === ST.pv);
+  if (!p){ go('papers'); return; }
+  $('#app').innerHTML = `<div class="card"><div class="h2">${esc(p.name)}</div><div class="muted small">共 ${p.qs.length} 題，依原卷題號排列；答錯過的題目標 📕</div></div>` + p.qs.map((q, i) => {
+    const c = conceptOf(q);
+    return `<div class="card mt"><div class="row small"><b>${i + 1}.</b><span class="chip chip-src">${esc(String(q.src || ''))}</span>${c ? `<span class="chip lv-${c.level}">${esc(c.name.replace(/（.*?）/g, ''))}</span>` : ''}${WRONG[q.id] ? '<span>📕</span>' : ''}</div>
+      ${q.ctx ? `<div class="ctx mt2"><span class="lb">題組資料</span>${esc(q.ctx)}</div>` : ''}
+      <div class="qtext mt2">${esc(q.q)}</div>
+      ${q.fig ? `<div class="fig"><span class="lb">圖表內容</span>${esc(q.fig)}</div>` : ''}
+      ${q.img ? `<div class="qimg"><img src="img/${q.img}.jpg" alt="" onclick="zoom(this.src)"></div>` : ''}${q.fh || ''}
+      ${q.fill ? `<div class="fillans"><span class="lb">答案</span>${q.ans}</div>` : `<div class="small mt2">${q.o.map((t, k) => `<div style="${k === q.a ? 'color:var(--sage-deep);font-weight:700' : ''}">(${'ABCD'[k]}) ${esc(t)}${k === q.a ? ' ✔' : ''}</div>`).join('')}</div>`}
+      <div class="expl ok small"><div class="vd">${q.fill ? '詳解' : `正確答案 (${'ABCD'[q.a]})`}</div>${fmtE(q.e)}</div>
+      ${c && c.card && c.card['出處'] ? `<div class="small muted mt2">📖 觀念出處：${esc(String(c.card['出處']).replace(/[。\s]+$/, ''))}</div>` : ''}</div>`;
+  }).join('') + `<div class="row mt"><button class="btn btn-primary" style="flex:1" onclick="startPaper('${p.key}')">✏️ 作答這份考卷</button></div>`;
 }
 function startPaper(key){
   const u = unitOf(ST.unit), p = papersOf(u).find(x => x.key === key);
@@ -1051,7 +1083,7 @@ function copyFlags(){
 /* ---------------- 路由 ---------------- */
 function render(){
   updateBadge();
-  ({ home: renderHome, cards: renderCards, card: renderCard, extra: renderExtra, setup: renderSetup, quiz: renderQuiz, wrong: renderWrong, weak: renderWeak, wq: renderWQ, flags: renderFlags, papers: renderPapers }[ST.view] || renderHome)();
+  ({ home: renderHome, cards: renderCards, card: renderCard, extra: renderExtra, setup: renderSetup, quiz: renderQuiz, wrong: renderWrong, weak: renderWeak, wq: renderWQ, flags: renderFlags, papers: renderPapers, paperview: renderPaperView }[ST.view] || renderHome)();
 }
 render();
 </script>

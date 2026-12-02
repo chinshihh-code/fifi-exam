@@ -8,8 +8,12 @@
   UNIT = dict(id, subject, chapter, title, levels={'必考':8,'常考':4}, secs={'4-1':'小節名'}, mapname={})
   C(id, name, sec='', card={...}, clusters=[('題型', [題目id...]), ...], imgs=[])
   Q(id, c, q, o, a, e, src='', st='自修', no='', ctx='', fig='', fh='', h=[], ans='', img='', imgnote='', orig='')
-  P(paper, rnd, label, c, q, o, a, e, ans='', fh='', ctx='', fig='')   # 段考卷題目，依原卷題號
-  PAPER = {'A': '翰林 A卷', ...}; RND = {11: '4-1', ...}
+  P(paper, rnd, label, c, q, o, a, e, ans='', fh='', ctx='', fig='', img='', dup='')   # 段考卷題目，依原卷題號
+  PAPER = {'A': '翰林 A卷', 'HA': '115 翰林 A卷', ...}; RND = {11: '4-1', ...}
+  115 年考卷：PAPER 名稱以「115」開頭 → yr=115、題目出處寫「卷11」；dup='舊題id' 表示與舊題相同
+  （只出現在依考卷練習／整份解析，不算觀念題數）；img='檔名'（math/img/檔名.jpg）。
+  PD(paper, rnd, label, ('A', 11, '選擇 1'), **改動)   # 115 卷與舊卷同一題：照抄舊題（題目、選項、答案、解析），自動 dup；
+                                                     # 選項順序或文字不同時用 o=、a= 等覆寫
   EXTRA(id, title, html)                 # 公式卡／易混淆比較／流程等分頁
   FOCUS = ['題目id' 或 ('A', 11, '選擇 3'), ...]   # ⭐ 重點題精選（只有數學頁有）
 o=[] 代表非選擇題 → 寫完看答案自評（fill=True），ans 放標準答案。
@@ -33,12 +37,20 @@ def build(spec):
         ns['qs'].append(dict(id=id, no=str(no), c=c, src=src, st=st, pk=None, pname=None, pord=0, ctx=ctx, fig=fig,
                              q=q, o=list(o), a=a if o else 1, e=e.strip(), h=list(h), rep=False, img=img, imgnote=imgnote,
                              fh=fh, maps=[], chk=chk, orig=orig, fill=not o, ans=ans))
-    def P(paper, rnd, label, c, q, o, a, e, ans='', fh='', ctx='', fig=''):
-        ns['ps'].append(dict(paper=paper, rnd=rnd, label=label, c=c, q=q, o=list(o), a=a, e=e, ans=ans, fh=fh, ctx=ctx, fig=fig))
+    def P(paper, rnd, label, c, q, o, a, e, ans='', fh='', ctx='', fig='', img='', dup=''):
+        ns['ps'].append(dict(paper=paper, rnd=rnd, label=label, c=c, q=q, o=list(o), a=a, e=e, ans=ans, fh=fh, ctx=ctx, fig=fig, img=img, dup=dup))
     def EXTRA(id, title, html): ns['extras'].append(dict(id=id, title=title, html=html))
-    g = dict(C=C, Q=Q, P=P, EXTRA=EXTRA, PAPER={}, RND={}, FOCUS=[], UNIT={})
+    pds = []
+    def PD(paper, rnd, label, src, **kw): pds.append((paper, rnd, label, tuple(src), kw))
+    g = dict(C=C, Q=Q, P=P, PD=PD, EXTRA=EXTRA, PAPER={}, RND={}, FOCUS=[], UNIT={})
     exec(open(spec, encoding='utf-8').read(), g)
     U, PAPER, RND = g['UNIT'], g['PAPER'], g['RND']
+    pmap = {(x['paper'], x['rnd'], x['label']): x for x in ns['ps']}
+    for paper, rnd, label, src, kw in pds:
+        if src not in pmap: sys.exit('PD 找不到舊題：%s' % (src,))
+        bad = set(kw) - set(pmap[src]) - {'dup'}
+        if bad: sys.exit('PD 不認得的參數：%s' % bad)
+        x = dict(pmap[src], paper=paper, rnd=rnd, label=label, dup=src); x.update(kw); ns['ps'].append(x)
     order = {k: i + 1 for i, k in enumerate(PAPER)}
     qs = ns['qs']
     idmap, cnt = {}, collections.Counter()
@@ -51,16 +63,24 @@ def build(spec):
         fill = not x['o']
         e = x['e'].strip()
         if subj == 'math': e = e.replace('\\frac', '\\dfrac').replace('\\ddfrac', '\\dfrac')
-        qs.append(dict(id=qid, no=x['label'], c=x['c'], src='%s・第%d回 %s' % (PAPER[x['paper']], x['rnd'], x['label']), st='考卷',
-                       pk='p%s%d' % (x['paper'], x['rnd']), pname='%s・第%d回（%s）' % (PAPER[x['paper']], x['rnd'], RND.get(x['rnd'], '')),
+        y115 = PAPER[x['paper']].startswith('115')
+        rn = ('卷%d' if y115 else '第%d回') % x['rnd']
+        qs.append(dict(id=qid, no=x['label'], c=x['c'], src='%s・%s %s' % (PAPER[x['paper']], rn, x['label']), st='考卷',
+                       pk='p%s%d' % (x['paper'], x['rnd']), pname='%s・%s（%s）' % (PAPER[x['paper']], rn, RND.get(x['rnd'], '')),
                        pord=order.get(x['paper'], 99) * 100 + x['rnd'], ctx=x['ctx'], fig=x['fig'], q=x['q'].replace('\\n', '\n'),
-                       o=x['o'], a=1 if fill else x['a'], e=e, h=[], rep=False, img='', imgnote='', fh=x['fh'], maps=[], chk='',
-                       orig='', fill=fill, ans=x['ans']))
-    for q in qs: q['q'] = q['q'].replace('\\n', '\n')
+                       o=x['o'], a=1 if fill else x['a'], e=e, h=[], rep=False, img=x['img'], imgnote='', fh=x['fh'], maps=[], chk='',
+                       orig='', fill=fill, ans=x['ans'], pno=kind(x['label']) * 100 + num(x['label'])))
+        if y115: qs[-1]['yr'] = 115
+        if x['dup']: qs[-1]['dup'] = x['dup']
+    for q in qs:
+        q['q'] = q['q'].replace('\\n', '\n')
+        if isinstance(q.get('dup'), tuple): q['dup'] = idmap[q['dup']]
     ids = {q['id'] for q in qs}
     dup = [k for k, v in collections.Counter(q['id'] for q in qs).items() if v > 1]
     if dup: sys.exit('題目 id 重複：%s' % dup)
     cids = {c['id'] for c in ns['concepts']}
+    badd = [q['id'] for q in qs if q.get('dup') and q['dup'] not in ids]
+    if badd: sys.exit('dup 指到不存在的題目：%s' % badd)
     bad = sorted({q['c'] for q in qs if q['c'] not in cids})
     if bad: sys.exit('題目用到未定義的觀念：%s' % bad)
     focus = []
@@ -70,7 +90,7 @@ def build(spec):
         else: print('⚠ 重點題找不到：', f)
     for q in qs: q['rep'] = q['id'] in focus
     lv = U.get('levels', {'必考': 8, '常考': 4})
-    n = collections.Counter(q['c'] for q in qs)
+    n = collections.Counter(q['c'] for q in qs if not q.get('dup'))
     for c in ns['concepts']:
         c['n'] = n[c['id']]
         c['level'] = '必考' if c['n'] >= lv['必考'] else '常考' if c['n'] >= lv['常考'] else '一般'
@@ -78,8 +98,10 @@ def build(spec):
             miss = [i for i in k['ids'] if i not in ids]
             if miss: print('⚠ 題型「%s」有找不到的題目：%s' % (k['t'], miss))
             k['ids'] = [i for i in k['ids'] if i in ids]; k['n'] = len(k['ids'])
-        pids = [q['id'] for q in qs if q['c'] == c['id'] and q['st'] == '考卷']
+        pids = [q['id'] for q in qs if q['c'] == c['id'] and q['st'] == '考卷' and not q.get('yr')]
         if pids: c['clusters'].append(dict(t='段考卷題目', n=len(pids), ids=pids))
+        nids = [q['id'] for q in qs if q['c'] == c['id'] and q.get('yr') == 115 and not q.get('dup')]
+        if nids: c['clusters'].append(dict(t='115 年段考卷新題', n=len(nids), ids=nids))
         c['clusters'] = [k for k in c['clusters'] if k['n']]
         if not c['sec']: del c['sec']
     ns['concepts'].sort(key=lambda c: -c['n'])
@@ -91,8 +113,10 @@ def build(spec):
     out = os.path.join(ROOT, subj, 'data', fn)
     open(out, 'w', encoding='utf-8').write('window.%s=window.%s||[];window.%s.push(%s);\n' % (var, var, var, json.dumps(u, ensure_ascii=False)))
     register(subj, 'data/' + fn)
-    print('✔ %s/%s：%d 題（考卷 %d、其他 %d），觀念 %d，重點題 %d' % (subj, fn, len(qs), sum(q['st'] == '考卷' for q in qs),
-          sum(q['st'] != '考卷' for q in qs), len(ns['concepts']), len(focus)))
+    print('✔ %s/%s：%d 題（考卷 %d、其他 %d），觀念 %d，重點題 %d；115 卷 %d 題（重複 %d）' % (subj, fn, len(qs), sum(q['st'] == '考卷' for q in qs),
+          sum(q['st'] != '考卷' for q in qs), len(ns['concepts']), len(focus), sum(q.get('yr') == 115 for q in qs), sum(bool(q.get('dup')) for q in qs)))
+    imgs = sorted({'img/%s.jpg' % q['img'] for q in qs if q.get('img')})
+    if imgs: register_imgs(subj, imgs)
     return subj
 
 
@@ -110,6 +134,18 @@ def register(subj, path):
     if path not in files:
         i = max([k for k, f in enumerate(files) if f.startswith('data/')] or [1]) + 1
         files.insert(i, path)
+        s = s[:m.start(1)] + json.dumps(files, ensure_ascii=False) + s[m.end(1):]
+        open(sp, 'w', encoding='utf-8').write(s)
+
+
+def register_imgs(subj, paths):
+    sp = os.path.join(ROOT, subj, 'sw.js'); s = open(sp, encoding='utf-8').read()
+    m = re.search(r'const FILES = (\[.*?\]);', s, re.S)
+    files = json.loads(m.group(1)); add = [x for x in paths if x not in files]
+    miss = [x for x in paths if not os.path.exists(os.path.join(ROOT, subj, x))]
+    if miss: print('⚠ 圖片檔不存在：', miss)
+    if add:
+        files += add
         s = s[:m.start(1)] + json.dumps(files, ensure_ascii=False) + s[m.end(1):]
         open(sp, 'w', encoding='utf-8').write(s)
 
