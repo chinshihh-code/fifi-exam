@@ -33,7 +33,7 @@ async def smoke(subj, port):
     async with async_playwright() as p:
         b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1024, 'height': 1366})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
-        base = 'http://localhost:%d/%s/' % (port, subj)
+        base = 'http://localhost:%d/%s/app.html' % (port, subj)
         await pg.goto(base); await pg.wait_for_timeout(1200)
         units = await pg.evaluate('DATA.map(u=>u.id)')
         for uid in units:

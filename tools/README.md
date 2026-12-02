@@ -3,8 +3,16 @@
 網站：https://chinshihh-code.github.io/fifi-exam/ （GitHub Pages，repo `chinshihh-code/fifi-exam`，push 到 `main` 即上線）
 使用者：國八女兒用 iPad 複習段考。家長說繁體中文，**先問清楚再做**。
 
+## ⚠ 整站加密（2026-12-02 起，先讀這段）
+repo 是公開的，所以頁面、題庫、規格檔都**只以加密形式**進 git，網站開啟時要輸入密碼（**密碼向家長確認**，不要寫進任何檔案或 commit）。
+- clone 後：`FIFI_PW=密碼 python3 tools/crypt.py unlock` → 還原明文工作檔（`app.html`、`<科>/app.html`、`<科>/data/*.js`、`tools/units/`、`tools/p115/`、`tools/legacy/`，都在 .gitignore）。
+- 照下面流程改 `app.html`／資料檔／規格檔（**頁面原始碼是 `app.html`，不是 index.html**），`check.py` 測的也是 app.html。
+- commit 前：`FIFI_PW=密碼 python3 tools/crypt.py lock` → 產生 `<科>/app.enc`（頁面＋資料加密成一包）、`<科>/index.html`（密碼閘門，範本 `tools/loader.html`）、
+  `_secret/src.enc`（全部工作檔），並更新 `sw.js`（FILES 換成 app.enc、VER 換新）。**沒有 lock 就 push，iPad 看不到更新。**
+- 閘門把金鑰存在 localStorage `FIFI_KEY`（勾「記住這台裝置」），全站共用；作答紀錄同網址，不受影響。圖片（`<科>/img/`）沒有加密。
+
 ## 網站結構
-- 每科一個單頁 app：`math/`、`science/`（理化）、`social/`（歷史／地理／公民）、`chinese/`。
+- 每科一個單頁 app：`math/`、`science/`（理化）、`social/`（歷史／地理／公民）、`chinese/`（原始碼 `app.html`，公開的 index.html 是密碼閘門）。
 - 每個單元一個資料檔 `<科>/data/<單元>.js`，內容是 `window.X_DATA.push({...})`
   （`MATH_DATA`／`SCI_DATA`／`SOCIAL_DATA`／`CHI_DATA`）。頁面上方的單元按鈕依載入順序自動產生。
 - 每科有 `sw.js`（離線快取）：`FILES` 要列出所有資料檔；改了內容就要換 `VER`，iPad 才會更新。
@@ -14,9 +22,9 @@
 ## 新增一個單元（標準流程）
 1. 寫規格檔 `tools/units/<科>/<資料檔名>.py`（檔名＝資料檔名，例如 `math/m4-1.py` → `math/data/m4-1.js`；
    理化沿用 `phy-ch5.py`，社會沿用 `hist-ch5.py`、`geo-ch5.py`、`civ-ch5.py`）。
-2. `python3 tools/mkunit.py tools/units/math/m4-1.py`：產生資料檔、加 `<script>`、加進 `sw.js` 的 `FILES`、換 `VER`。
+2. `python3 tools/mkunit.py tools/units/math/m4-1.py`：產生資料檔、在 app.html 加 `<script>`、加進 `sw.js` 的 `FILES`、換 `VER`。
 3. `python3 tools/check.py math`：數學式（KaTeX）逐一試算＋頁面每個按鈕、每份考卷點一遍。
-4. `git add -A && git commit`（訊息結尾加 attribution），`git -c push.negotiate=true push origin HEAD:main`。
+4. `FIFI_PW=… python3 tools/crypt.py lock`，`git add -A && git commit`（訊息結尾加 attribution），`git -c push.negotiate=true push origin HEAD:main`。
 5. 用一兩句中文告訴家長這個單元好了，然後做下一個。**一次做一個單元就上線一個**。
 
 ### 規格檔寫法
@@ -158,11 +166,11 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
 
 ## 看出處（自修／講義單頁預覽，2026-12-02 開始，先做數學 4-2）
 - 重點卡「出處」文字裡的頁碼，會自動變成「📄 自修 p.243」「📄 講義 p.119」按鈕，點開在下方用 iframe 顯示 Google Drive 單頁 PDF。
-  出現在：重點卡頁、答錯的「🔁 回顧觀念」、彈出重點卡、整份解析的觀念出處（`srcPagesHTML()`，在 math/index.html）。
+  出現在：重點卡頁、答錯的「🔁 回顧觀念」、彈出重點卡、整份解析的觀念出處（`srcPagesHTML()`，在 math/app.html）。
 - 對照表 `math/data/srcpages.js`：`'自修|書頁': 'Drive檔案ID'`、`'講義|書頁': ...`（數學「講義」＝良師講義）。沒有在表裡的頁碼就只顯示文字，不會壞。
 - 檔案放在 Google Drive（擁有者帳號 chinshihh）「fifi-exam 出處／數學」資料夾，資料夾已由家長設成「知道連結的任何人可檢視」，
   放進去的檔案自動繼承。連接器（claire0813）能上傳，但**不能設連結權限**，所以新科目要新開資料夾時，請家長手動設一次。
 - PDF 頁碼對照：數學自修 PDF 頁＝書頁＋4；良師講義 PDF 頁＝書頁＋2。切頁：`qpdf 原檔.pdf --pages . <PDF頁> -- 數學_自修_p<書頁>.pdf`，
-  用 Drive `create_file`（`disableConversionToGoogleType: true`、parentId＝數學資料夾 `1yxWnUYq-ItppicO8EeyQXT_RxYqJNwU3`）上傳。
-- 網站目前沒有加密，Drive 連結在公開的程式碼裡（家長知道，之後再加密）。只切出處用到的頁，不上傳整本。
+  用 Drive `create_file`（`disableConversionToGoogleType: true`）上傳。
+- 對照表在加密包裡，外人看不到。2026-12-02 加密時已把舊連結的檔案丟垃圾桶、重新上傳換新 ID（舊 ID 留在 git 歷史，已失效）。只切出處用到的頁，不上傳整本。
 - 進度：數學 4-2 完成（自修 243–252、255–259，講義 119–127，共 24 頁）。

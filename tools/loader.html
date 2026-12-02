@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f7f3ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="段考複習">
+<title>{{TITLE}}</title>
+<style>
+html,body{margin:0;height:100%;background:#f7f3ee;color:#3f3a36;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif}
+.gate{min-height:100%;display:flex;align-items:center;justify-content:center;padding:1.5rem;box-sizing:border-box}
+.box{background:#fffdfa;border:1px solid #e9e1d8;border-radius:20px;padding:1.8rem 1.6rem;width:100%;max-width:340px;box-shadow:0 6px 24px rgba(60,50,40,.06);text-align:center}
+h1{font-size:1.25rem;margin:.2rem 0 1.1rem;font-weight:700}
+input[type=password]{width:100%;box-sizing:border-box;font-size:1.5rem;letter-spacing:.4em;text-align:center;padding:.65rem;border:1px solid #d9cfc4;border-radius:12px;background:#fff;outline:none}
+input[type=password]:focus{border-color:#6f8a76}
+label{display:flex;gap:.4rem;align-items:center;justify-content:center;margin:.9rem 0;font-size:.92rem;color:#7a716a}
+button{width:100%;font-size:1.05rem;padding:.7rem;border:0;border-radius:12px;background:#4d6654;color:#fff;font-weight:700}
+.err{color:#b0574f;font-size:.9rem;min-height:1.2em;margin-top:.7rem}
+.wait{color:#7a716a}
+</style>
+</head>
+<body>
+<div class="gate"><div class="box" id="box"><p class="wait">載入中…</p></div></div>
+<script>
+(function () {
+  var SALT = '{{SALT}}', ITER = {{ITER}}, KEY = 'FIFI_KEY';
+  var b64 = function (s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); };
+  var enc = null;
+  function getEnc() {
+    if (enc) return enc;
+    enc = fetch('app.enc', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('下載失敗'); return r.json(); });
+    enc.catch(function () { enc = null; });
+    return enc;
+  }
+  function importRaw(raw) { return crypto.subtle.importKey('raw', raw, 'AES-GCM', true, ['decrypt']); }
+  function derive(pw) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']).then(function (base) {
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(SALT), iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+    });
+  }
+  function open(key) {
+    return getEnc().then(function (o) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(o.iv) }, key, b64(o.ct));
+    }).then(function (buf) {
+      var html = new TextDecoder().decode(buf);
+      document.open(); document.write(html); document.close();
+    });
+  }
+  function ask(msg) {
+    var box = document.getElementById('box');
+    box.innerHTML = '<h1>🔒 {{TITLE}}</h1><form id="f"><input id="pw" type="password" inputmode="numeric" autocomplete="current-password" placeholder="密碼" autofocus>' +
+      '<label><input id="rm" type="checkbox" checked> 記住這台裝置</label><button type="submit">進入</button></form><div class="err" id="err"></div>';
+    document.getElementById('err').textContent = msg || '';
+    document.getElementById('f').onsubmit = function (e) {
+      e.preventDefault();
+      var pw = document.getElementById('pw').value, rm = document.getElementById('rm').checked;
+      if (!pw) return;
+      document.getElementById('err').textContent = '解鎖中…';
+      var k;
+      derive(pw).then(function (key) { k = key; return getEnc(); }).then(function () {
+        return crypto.subtle.exportKey('raw', k);
+      }).then(function (raw) {
+        return open(k).then(function () {
+          try { if (rm) localStorage.setItem(KEY, btoa(String.fromCharCode.apply(null, new Uint8Array(raw)))); } catch (x) {}
+        });
+      }).catch(function (x) {
+        document.getElementById('err').textContent = (x && x.message === '下載失敗') ? '下載失敗，請確認網路後再試' : '密碼不對，再試一次';
+      });
+    };
+  }
+  if (!window.crypto || !crypto.subtle) { document.getElementById('box').innerHTML = '<p class="err">這個瀏覽器不支援，請用 Safari 或 Chrome 開啟。</p>'; return; }
+  var saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (x) {}
+  if (saved) {
+    importRaw(b64(saved)).then(open).catch(function (x) {
+      if (x && x.message === '下載失敗') { ask('下載失敗，請確認網路後再試'); return; }
+      try { localStorage.removeItem(KEY); } catch (y) {}
+      ask();
+    });
+  } else ask();
+})();
+</script>
+</body>
+</html>

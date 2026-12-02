@@ -122,8 +122,8 @@ def build(spec):
 
 
 def register(subj, path):
-    """在 <subj>/index.html 加 <script src=data/...>（接在最後一個 data 檔之後），並加入 sw.js 的 FILES。"""
-    ip = os.path.join(ROOT, subj, 'index.html'); h = open(ip, encoding='utf-8').read()
+    """在 <subj>/app.html 加 <script src=data/...>（接在最後一個 data 檔之後），並加入 sw.js 的 FILES。"""
+    ip = os.path.join(ROOT, subj, 'app.html'); h = open(ip, encoding='utf-8').read()
     tag = '<script src="%s"></script>' % path
     if tag not in h:
         last = list(re.finditer(r'<script src="data/[^"]+"></script>\n?', h))[-1]
@@ -154,7 +154,7 @@ def register_imgs(subj, paths):
 def bump(subj):
     """依頁面＋資料檔內容更新 service worker 版本，iPad 才會換新版。"""
     sp = os.path.join(ROOT, subj, 'sw.js'); s = open(sp, encoding='utf-8').read()
-    parts = sorted(glob.glob(os.path.join(ROOT, subj, 'data', '*.js'))) + [os.path.join(ROOT, subj, 'index.html')]
+    parts = sorted(glob.glob(os.path.join(ROOT, subj, 'data', '*.js'))) + [os.path.join(ROOT, subj, 'app.html')]
     hsh = hashlib.md5(b''.join(open(f, 'rb').read() for f in parts)).hexdigest()[:8]
     s = re.sub(r"const VER = '([a-z]+)-[^']*'", lambda m: "const VER = '%s-%s'" % (m.group(1), hsh), s, count=1)
     open(sp, 'w', encoding='utf-8').write(s)

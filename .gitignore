@@ -1,0 +1,8 @@
+# 明文工作檔（只以加密形式 _secret/src.enc 進 git；見 tools/crypt.py）
+/app.html
+/*/app.html
+/*/data/
+/tools/units/
+/tools/p115/
+/tools/legacy/
+__pycache__/
