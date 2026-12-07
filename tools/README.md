@@ -238,5 +238,5 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
 - 歷史錯題：localStorage `<PFX>_HIST` = {qid:{w 錯次, t 最近答錯, f 第一次, old:1＝由舊紀錄補回}}，答錯就 `histAdd()`，過關也不刪。
   第一次載入時從 STAT（n>r）＋WRONG 補回「三段」單元的舊錯題（只做一次，旗標 `<PFX>_HISTMIG`）。國文沒有 stageOf，視為二段，不補舊紀錄。
 - 標記：`<PFX>_MARK` = {qid:{star 考前複習, mix 易混淆}}，作答回饋、錯題本、歷史錯題都有按鈕（`markBtns`）。
-- 首頁多一格「🗂 歷史錯題」（view `hist`）：篩選段考／單元／觀念／錯幾次／狀態／標記 → 勾選 → 在 iPad 重做（startQuiz mode 'hist'，答錯照樣進錯題本）或列印題目卷／解析（#hprint 全螢幕預覽，@media print 只印預覽，A4）。
+- 首頁多一格「🗂 歷史錯題」（view `hist`，只顯示目前這一章 ST.unit 的錯題）：篩選／觀念／錯幾次／狀態／標記 → 勾選 → 在 iPad 重做（startQuiz mode 'hist'，答錯照樣進錯題本）或列印題目卷／解析（#hprint 全螢幕預覽，@media print 只印預覽，A4）。
 - 改各科 app.html 後若要重套：`python3 tools/histpatch.py`（會先移除舊的 HIST-JS／HIST-CSS 區塊再插入）。

@@ -47,11 +47,9 @@ function secHd(list, i){ const q = list[i], k = qSec(q); if (i && qSec(list[i - 
   return `<div class="sechd2">${k === '其他' ? '其他' : esc(k + ' ' + secNameOf(u, k))}<span class="muted small">　${n} 題</span></div>`; }
 
 let HF = { stage: 'all', unit: 'all', c: 'all', w: 1, st: 'all', star: 0, mix: 0 }, HSEL = new Set();
-function histAll(){ return Object.keys(HIST).map(id => Q_BY_ID[id]).filter(Boolean); }
+function histAll(){ return Object.keys(HIST).map(id => Q_BY_ID[id]).filter(q => q && q.unit === ST.unit); }   // 只看目前這一章
 function histList(){
   let L = histAll();
-  if (HF.stage !== 'all') L = L.filter(q => histStage(q.unit) === HF.stage);
-  if (HF.unit !== 'all') L = L.filter(q => q.unit === HF.unit);
   if (HF.c !== 'all') L = L.filter(q => q.c === HF.c);
   if (HF.w > 1) L = L.filter(q => HIST[q.id].w >= HF.w);
   if (HF.st === 'wrong') L = L.filter(q => WRONG[q.id]); else if (HF.st === 'pass') L = L.filter(q => !WRONG[q.id]);
@@ -80,9 +78,8 @@ function renderHist(){
   }
   const L = histList();
   [...HSEL].forEach(id => { if (!L.some(q => q.id === id)) HSEL.delete(id); });
-  const stages = [...new Set(all.map(q => histStage(q.unit)))].sort();
-  const units = DATA.filter(u => all.some(q => q.unit === u.id && (HF.stage === 'all' || histStage(u.id) === HF.stage)));
-  const cu = HF.unit !== 'all' ? unitOf(HF.unit) : null;
+  const cu = unitOf(ST.unit);
+  if (HF.u !== ST.unit){ HF.u = ST.unit; HF.c = 'all'; HSEL.clear(); }
   const cs = cu ? cu.concepts.filter(c => all.some(q => q.unit === cu.id && q.c === c.id)) : [];
   const pill = (k, v, t) => `<button class="pill ${HF[k] === v ? 'on' : ''}" onclick="hSet('${k}',${typeof v === 'string' ? `'${v}'` : v})">${t}</button>`;
   const short = s => esc(String(s).replace(/（.*?）/g, '').split('：')[0]);
@@ -94,8 +91,7 @@ function renderHist(){
       <div class="muted small mt2">錯題本答對 1 次就過關，但題目會一直留在這裡。可以篩選後勾選，在 iPad 重做或列印。</div>
     </div>
     <div class="card mt hfilt">
-      ${stages.length > 1 ? `<div class="row"><span class="lb2">段考</span>${pill('stage', 'all', '全部')}${stages.map(s => pill('stage', s, s === '2' ? '二段' : '三段（期末）')).join('')}</div>` : ''}
-      <div class="row"><span class="lb2">單元</span>${pill('unit', 'all', '全部')}${units.map(u => pill('unit', u.id, esc(u.chapter + ' ' + u.title))).join('')}</div>
+      <div class="row"><span class="lb2">單元</span><b>${esc(cu.chapter + ' ' + cu.title)}</b><span class="muted small">（要看其他章，請先在上方切換單元）</span></div>
       ${cs.length ? `<div class="row"><span class="lb2">觀念</span>${pill('c', 'all', '全部')}${cs.map(c => pill('c', c.id, short(c.name))).join('')}</div>` : ''}
       <div class="row"><span class="lb2">錯幾次</span>${pill('w', 1, '全部')}${pill('w', 2, '2 次以上')}${pill('w', 3, '3 次以上')}</div>
       <div class="row"><span class="lb2">狀態</span>${pill('st', 'all', '全部')}${pill('st', 'wrong', '還在錯題本')}${pill('st', 'pass', '已過關')}</div>
@@ -220,7 +216,7 @@ def patch(subj):
     # 首頁：錯題本旁加「歷史錯題」
     a = """<span class="muted small">${wrongN ? `${wrongN} 題待重練` : '目前沒有錯題'}</span></button>"""
     rep(a, a + """
-      <button class="tile" onclick="go('hist')"><span class="ico">🗂</span><b>歷史錯題</b><span class="muted small">${Object.keys(HIST).filter(id => Q_BY_ID[id]).length} 題曾答錯・可挑題重做或列印</span></button>""")
+      <button class="tile" onclick="go('hist')"><span class="ico">🗂</span><b>歷史錯題</b><span class="muted small">${Object.keys(HIST).filter(id => Q_BY_ID[id] && Q_BY_ID[id].unit === u.id).length} 題曾答錯・可挑題重做或列印</span></button>""")
     rep("wrong: renderWrong,", "wrong: renderWrong, hist: renderHist,")
     # 插入程式與樣式
     js = JS.replace('__PFX__', pfx).replace('__SUBJ__', name)
