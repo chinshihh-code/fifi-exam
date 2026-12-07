@@ -53,6 +53,10 @@ async def smoke(subj, port):
             ncl = 0
             for cid in cids:
                 await pg.evaluate("a=>{ST.unit=a[0];go('card',{concept:a[1]})}", [uid, cid])
+                # 重點卡列印（2026-12-07）：題目卷、答案卷的題數要等於這張卡的題數
+                r = await pg.evaluate("c=>{const u=unitOf(ST.unit),k=u.concepts.find(x=>x.id===c),n=cpQs(u,k).length,o=[];for(const a of [false,true]){cpPrint([c],a);o.push(document.querySelectorAll('#hprint .hpage > .pq').length);document.getElementById('hprint').remove();document.body.classList.remove('hprinting')}return [n,o]}", cid)
+                if r[1] != [r[0], r[0]]: ok = False; print('  ✘ 重點卡列印題數不符', uid, cid, r)
+                await pg.evaluate("a=>{ST.unit=a[0];go('card',{concept:a[1]})}", [uid, cid])
                 cs = await pg.evaluate("[...document.querySelectorAll('[onclick^=startCluster]')].map(e=>e.getAttribute('onclick'))")
                 for h in cs:
                     ncl += 1
