@@ -33,6 +33,7 @@ async def smoke(subj, port):
     async with async_playwright() as p:
         b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1024, 'height': 1366})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))   # 「放棄未完成測驗？」一律確定
         base = 'http://localhost:%d/%s/app.html' % (port, subj)
         await pg.goto(base); await pg.wait_for_timeout(1200)
         units = await pg.evaluate('DATA.map(u=>u.id)')
@@ -47,6 +48,21 @@ async def smoke(subj, port):
                 except Exception as e:
                     ok = False; print('  ✘', uid, h[:60], str(e)[:150])
                 await pg.evaluate("id=>{ST.unit=id;go('home')}", uid)
+            # 每張重點卡的「常見考法」按鈕都點一次（2026-12-07：社會頁曾漏了 startCluster，首頁測不到）
+            cids = await pg.evaluate("id=>DATA.find(u=>u.id===id).concepts.map(c=>c.id)", uid)
+            ncl = 0
+            for cid in cids:
+                await pg.evaluate("a=>{ST.unit=a[0];go('card',{concept:a[1]})}", [uid, cid])
+                cs = await pg.evaluate("[...document.querySelectorAll('[onclick^=startCluster]')].map(e=>e.getAttribute('onclick'))")
+                for h in cs:
+                    ncl += 1
+                    try:
+                        await asyncio.wait_for(pg.evaluate("h=>{eval(h)}", h), 8)
+                        if not await pg.evaluate("!!(ST.quiz&&ST.quiz.list.length)"): raise Exception('沒有進入測驗')
+                    except Exception as e:
+                        ok = False; print('  ✘', uid, cid, h[:60], str(e)[:150])
+                    await pg.evaluate("a=>{ST.quiz=null;ST.unit=a[0];go('card',{concept:a[1]})}", [uid, cid])
+            print('  %s：常見考法 %d 個' % (uid, ncl))
             # 各份考卷都開一次
             await pg.evaluate("id=>{ST.unit=id;go('papers')}", uid)
             ps = await pg.evaluate("[...document.querySelectorAll('[onclick^=startPaper]')].map(e=>e.getAttribute('onclick'))")
