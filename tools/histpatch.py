@@ -200,7 +200,7 @@ def patch(subj):
         s = re.sub(r'\n/\*HIST-CSS\*/.*?/\*HIST-CSS-END\*/\n', '\n', s, flags=re.S)
     def rep(a, b, cnt=1):
         nonlocal s
-        if b in s and a not in s: return   # 已改過
+        if b in s: return   # 已改過（b 常包含 a，所以只看 b）
         n = s.count(a)
         if n != cnt: sys.exit('%s：找不到（或多於一處）%r（%d）' % (subj, a[:60], n))
         s = s.replace(a, b)
