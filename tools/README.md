@@ -232,3 +232,11 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
 - 四科的 `startCluster()` 原本用觀念代號在所有單元裡找第一個符合的；代號各單元會重複（理化 k1～k14、社會 c*/d*/e* 等），後面單元的按鈕會找錯觀念、沒反應或開到別章題目。改成先找目前單元（ST.unit）。
 - civ-5、geo-5、hist-5 補卷9 時多了一組「115 年段考卷新題」，與原有「115 年段考卷題目」重疊（題數加總對不上），已併成一組「115 年段考卷題目」。之後用 finish_unit.py／merge_unit.py AGAIN 追加時要注意別再新增重複叢集。
 - `tools/check.py` 新增：每張重點卡的常見考法按鈕都點一次，確認進得了測驗；並自動按掉「放棄未完成測驗？」對話框。
+
+### 歷史錯題庫＋錯題本改版（2026-12-07，`tools/histpatch.py`，四科一起改、可重複執行）
+- 錯題本：**答對 1 次就過關**（NEED_STREAK=1；舊資料已連對 ≥1 次的直接移出）；同一章內依小節分組（`bySec`、`secHd`）。
+- 歷史錯題：localStorage `<PFX>_HIST` = {qid:{w 錯次, t 最近答錯, f 第一次, old:1＝由舊紀錄補回}}，答錯就 `histAdd()`，過關也不刪。
+  第一次載入時從 STAT（n>r）＋WRONG 補回「三段」單元的舊錯題（只做一次，旗標 `<PFX>_HISTMIG`）。國文沒有 stageOf，視為二段，不補舊紀錄。
+- 標記：`<PFX>_MARK` = {qid:{star 考前複習, mix 易混淆}}，作答回饋、錯題本、歷史錯題都有按鈕（`markBtns`）。
+- 首頁多一格「🗂 歷史錯題」（view `hist`）：篩選段考／單元／觀念／錯幾次／狀態／標記 → 勾選 → 在 iPad 重做（startQuiz mode 'hist'，答錯照樣進錯題本）或列印題目卷／解析（#hprint 全螢幕預覽，@media print 只印預覽，A4）。
+- 改各科 app.html 後若要重套：`python3 tools/histpatch.py`（會先移除舊的 HIST-JS／HIST-CSS 區塊再插入）。
