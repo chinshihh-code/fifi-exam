@@ -83,12 +83,36 @@ def build(spec):
     if badd: sys.exit('dup 指到不存在的題目：%s' % badd)
     bad = sorted({q['c'] for q in qs if q['c'] not in cids})
     if bad: sys.exit('題目用到未定義的觀念：%s' % bad)
+    # 代表題／陷阱題、觀念自我檢查、分步做（2026-12-14）：tools/units/<科>/plus/<單元>.py
+    #   REPS = {觀念: [('考法', 代表題id, 陷阱題id 或 None), ...]}   → 代表題＋陷阱題＝必考精選（取代 FOCUS）
+    #   CHECKS = {觀念: [('問題', '參考答案'), ...]}                  → 重點卡「觀念自我檢查」
+    #   STEPS = {題目id: [('這一步要做什麼', '這一步的結果'), ...]}     → 作答時「🪜 分步做」
+    plus = os.path.join(os.path.dirname(spec), 'plus', os.path.basename(spec))
+    pg = dict(REPS={}, CHECKS={}, STEPS={})
+    if os.path.exists(plus): exec(open(plus, encoding='utf-8').read(), pg)
+    def rid(x): return idmap.get(x) if isinstance(x, tuple) else x
+    qby = {q['id']: q for q in qs}
+    if pg['REPS']:
+        g['FOCUS'] = []
+        for cid, rows in pg['REPS'].items():
+            if cid not in cids: sys.exit('REPS 觀念不存在：%s' % cid)
+            for t, r, tr in rows:
+                for x in (r, tr):
+                    if x is None: continue
+                    x = rid(x)
+                    if x not in qby: sys.exit('REPS 題目不存在：%s %s' % (cid, x))
+                    if qby[x].get('dup'): sys.exit('REPS 不能用重複題：%s' % x)
+                    if qby[x]['c'] != cid: print('⚠ REPS %s 的題目 %s 屬於觀念 %s' % (cid, x, qby[x]['c']))
+                    g['FOCUS'].append(x)
+    for sid in pg['STEPS']:
+        if rid(sid) not in qby: sys.exit('STEPS 題目不存在：%s' % (sid,))
     focus = []
     for f in g['FOCUS']:
         f = idmap.get(f) if isinstance(f, tuple) else f
         if f in ids: focus.append(f)
         else: print('⚠ 重點題找不到：', f)
     for q in qs: q['rep'] = q['id'] in focus
+    for sid, st in pg['STEPS'].items(): qby[rid(sid)]['steps'] = [dict(t=t, a=a) for t, a in st]
     lv = U.get('levels', {'必考': 8, '常考': 4})
     n = collections.Counter(q['c'] for q in qs if not q.get('dup'))
     for c in ns['concepts']:
@@ -104,17 +128,22 @@ def build(spec):
         has114 = any(q['st'] == '考卷' and not q.get('yr') for q in qs)   # 只有 115 卷的新單元 → 叫「115 年段考卷題目」
         if nids: c['clusters'].append(dict(t='115 年段考卷新題' if has114 else '115 年段考卷題目', n=len(nids), ids=nids))
         c['clusters'] = [k for k in c['clusters'] if k['n']]
+        if c['id'] in pg['REPS']:
+            c['reps'] = [dict(t=t, id=rid(r), trap=rid(tr) if tr else '') for t, r, tr in pg['REPS'][c['id']]]
+            for x in c['reps']:
+                if x['trap']: qby[x['trap']]['trap'] = True
+        if c['id'] in pg['CHECKS']: c['chk'] = [dict(q=a, a=b) for a, b in pg['CHECKS'][c['id']]]
         if not c['sec']: del c['sec']
     ns['concepts'].sort(key=lambda c: -c['n'])
     u = dict(id=U['id'], subject=U['subject'], chapter=U['chapter'], title=U['title'], total=len(qs), levels=lv,
              secs=U.get('secs', {}), mapname=U.get('mapname', {}), concepts=ns['concepts'], questions=qs, extras=ns['extras'])
-    if subj == 'math': u['focus'] = focus
+    if subj == 'math' or pg['REPS']: u['focus'] = focus
     fn = os.path.splitext(os.path.basename(spec))[0] + '.js'
     var = SUBJ[subj]
     out = os.path.join(ROOT, subj, 'data', fn)
     open(out, 'w', encoding='utf-8').write('window.%s=window.%s||[];window.%s.push(%s);\n' % (var, var, var, json.dumps(u, ensure_ascii=False)))
     register(subj, 'data/' + fn)
-    print('✔ %s/%s：%d 題（考卷 %d、其他 %d），觀念 %d，重點題 %d；115 卷 %d 題（重複 %d）' % (subj, fn, len(qs), sum(q['st'] == '考卷' for q in qs),
+    print('✔ %s/%s：%d 題（考卷 %d、其他 %d），觀念 %d，必考精選 %d；115 卷 %d 題（重複 %d）' % (subj, fn, len(qs), sum(q['st'] == '考卷' for q in qs),
           sum(q['st'] != '考卷' for q in qs), len(ns['concepts']), len(focus), sum(q.get('yr') == 115 for q in qs), sum(bool(q.get('dup')) for q in qs)))
     imgs = sorted({'img/%s.jpg' % q['img'] for q in qs if q.get('img')})
     if imgs: register_imgs(subj, imgs)

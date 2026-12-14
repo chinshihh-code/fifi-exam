@@ -29,6 +29,10 @@ const histStage = id => (typeof stageOf === 'function' ? stageOf(id) : '2');
     }); });
     LS.set(HK, HIST); try { localStorage.setItem('__PFX___HISTMIG', '1'); } catch (e) {}
   }
+  if (localStorage.getItem('__PFX___HISTFIX1') !== '1'){   // 2026-12-14：答錯時 histAdd 被呼叫兩次，錯次多算一倍 → 只做一次：減半（舊紀錄補回的不動）
+    Object.values(HIST).forEach(h => { if (!h.old) h.w = Math.max(1, Math.ceil(h.w / 2)); });
+    LS.set(HK, HIST); try { localStorage.setItem('__PFX___HISTFIX1', '1'); } catch (e) {}
+  }
 })();
 function histAdd(id){ const h = HIST[id] || { w: 0, f: Date.now() }; h.w++; h.t = Date.now(); HIST[id] = h; LS.set(HK, HIST); }
 function toggleMark(id, k){ const m = MARK[id] || {}; if (m[k]) delete m[k]; else m[k] = 1; if (Object.keys(m).length) MARK[id] = m; else delete MARK[id]; LS.set(MK, MARK);
