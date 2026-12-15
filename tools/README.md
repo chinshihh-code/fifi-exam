@@ -269,3 +269,5 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
   直轄市山地原住民區是「進階題」（首頁開關，對戰也跟著開關）。22 站依環島順序解鎖，輪流打怪／分類快打／公文郵差，過關拖拼圖、蓋章、圖鑑卡；22 塊拼完才能打大魔王；10 種徽章；兩人對戰（可改名、有返回）。
   題目由遊戲內資料（22 縣市＋60 多個三級區）隨機產生，不進題庫；遊戲答錯 → `parent.twWrong(q)` 存 localStorage `SOCIAL_TWQ`、`histAdd`，
   q.id＝`tw-<全名>-<題型>`、`game:true`、`c` 依題型對到 c2／c3／c4／c5，`histList` 會把 game 題併進該章。遊戲進度存 `TWGAME_v1`。原始碼來源：`/tmp` 模板改寫，改遊戲就改 twgame.js 裡的 HTML 字串。
+  ⚠ twgame.js 的字串裡所有 `<` 都要寫成 `<`：crypt.py 打包時會把啟動程式插在**第一個** `</body>` 前面，遊戲 HTML 裡的 `</body>` 會被插到、整頁壞掉（2026-12-15 出過一次）。
+  測試要用打包後的頁面：`python3 -I -c "import sys;sys.path.insert(0,'tools');import crypt;open('social/_t.html','wb').write(crypt.bundle('social'))"`，測完刪掉。
