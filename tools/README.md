@@ -271,3 +271,9 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
   q.id＝`tw-<全名>-<題型>`、`game:true`、`c` 依題型對到 c2／c3／c4／c5，`histList` 會把 game 題併進該章。遊戲進度存 `TWGAME_v1`。原始碼來源：`/tmp` 模板改寫，改遊戲就改 twgame.js 裡的 HTML 字串。
   ⚠ twgame.js 的字串裡所有 `<` 都要寫成 `<`：crypt.py 打包時會把啟動程式插在**第一個** `</body>` 前面，遊戲 HTML 裡的 `</body>` 會被插到、整頁壞掉（2026-12-15 出過一次）。
   測試要用打包後的頁面：`python3 -I -c "import sys;sys.path.insert(0,'tools');import crypt;open('social/_t.html','wb').write(crypt.bundle('social'))"`，測完刪掉。
+
+### 平時考錯題（2026-12-16 起）
+- 家長拍平時考考卷 → 只收錯題，用 `Q(..., st='平時考', grp='第 N 次平時考錯題', pk='qN', pname='第 N 次平時考・錯題 X 題（章）', pord=5, yr=115)` 寫在該單元規格檔最後。
+  `grp` → 各重點卡多一組同名「常見考法」；`pk`＋`yr=115` → 「依考卷練習」自成一份（不會被 115 卷擋掉，也不會算進「115 年段考卷新題」）。
+- 計算題的分步做寫在 plus 檔 `STEPS.update({...})`。圖片自己重畫（不截有筆跡的照片）。
+- 已收：4-1 第 11 次平時考（9 題，id `mQ11-1`～`mQ11-9`）。列印版另外用 HTML→PDF 做（題目卷右半留白＋答案解析）。

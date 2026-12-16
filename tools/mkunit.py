@@ -33,10 +33,11 @@ def build(spec):
     def C(id, name, sec='', card=None, clusters=(), imgs=()):
         ns['concepts'].append(dict(id=id, name=name, n=0, level='一般', sec=sec, card=card or {}, imgs=list(imgs),
                                    clusters=[dict(t=t, n=len(ids), ids=list(ids)) for t, ids in clusters]))
-    def Q(id, c, q, o, a, e, src='', st='自修', no='', ctx='', fig='', fh='', h=(), ans='', img='', imgnote='', orig='', chk=''):
+    def Q(id, c, q, o, a, e, src='', st='自修', no='', ctx='', fig='', fh='', h=(), ans='', img='', imgnote='', orig='', chk='', **kw):
         ns['qs'].append(dict(id=id, no=str(no), c=c, src=src, st=st, pk=None, pname=None, pord=0, ctx=ctx, fig=fig,
                              q=q, o=list(o), a=a if o else 1, e=e.strip(), h=list(h), rep=False, img=img, imgnote=imgnote,
                              fh=fh, maps=[], chk=chk, orig=orig, fill=not o, ans=ans))
+        ns['qs'][-1].update(kw)   # 例如平時考錯題：grp='重點卡叢集名'、pk／pname／pord／yr=115（自成一份「依考卷練習」）
     def P(paper, rnd, label, c, q, o, a, e, ans='', fh='', ctx='', fig='', img='', dup=''):
         ns['ps'].append(dict(paper=paper, rnd=rnd, label=label, c=c, q=q, o=list(o), a=a, e=e, ans=ans, fh=fh, ctx=ctx, fig=fig, img=img, dup=dup))
     def EXTRA(id, title, html): ns['extras'].append(dict(id=id, title=title, html=html))
@@ -124,9 +125,12 @@ def build(spec):
             k['ids'] = [i for i in k['ids'] if i in ids]; k['n'] = len(k['ids'])
         pids = [q['id'] for q in qs if q['c'] == c['id'] and q['st'] == '考卷' and not q.get('yr')]
         if pids: c['clusters'].append(dict(t='段考卷題目', n=len(pids), ids=pids))
-        nids = [q['id'] for q in qs if q['c'] == c['id'] and q.get('yr') == 115 and not q.get('dup')]
+        nids = [q['id'] for q in qs if q['c'] == c['id'] and q.get('yr') == 115 and not q.get('dup') and not q.get('grp')]
         has114 = any(q['st'] == '考卷' and not q.get('yr') for q in qs)   # 只有 115 卷的新單元 → 叫「115 年段考卷題目」
         if nids: c['clusters'].append(dict(t='115 年段考卷新題' if has114 else '115 年段考卷題目', n=len(nids), ids=nids))
+        for gname in dict.fromkeys(q['grp'] for q in qs if q.get('grp')):
+            gids = [q['id'] for q in qs if q['c'] == c['id'] and q.get('grp') == gname]
+            if gids: c['clusters'].append(dict(t=gname, n=len(gids), ids=gids))
         c['clusters'] = [k for k in c['clusters'] if k['n']]
         if c['id'] in pg['REPS']:
             c['reps'] = [dict(t=t, id=rid(r), trap=rid(tr) if tr else '') for t, r, tr in pg['REPS'][c['id']]]
