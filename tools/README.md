@@ -277,3 +277,8 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
   `grp` → 各重點卡多一組同名「常見考法」；`pk`＋`yr=115` → 「依考卷練習」自成一份（不會被 115 卷擋掉，也不會算進「115 年段考卷新題」）。
 - 計算題的分步做寫在 plus 檔 `STEPS.update({...})`。圖片自己重畫（不截有筆跡的照片）。
 - 已收：4-1 第 11 次平時考（9 題，id `mQ11-1`～`mQ11-9`）。列印版另外用 HTML→PDF 做（題目卷右半留白＋答案解析）。
+
+## 國文講義練習（guowen/，2026-12-17 起）
+《114國中國文大滿貫主題探索》講義的練習頁，nini-daily（/nini-daily/guowen/，給妹妹，公開）與本站 guowen/（加密）共用同一份頁面。
+- 原始檔在 `tools/units/guowen/`（加密備份內）：`src_u1.py`、`src_u1_q.py`（單元壹抄錄）、`zyfix.py`（臺灣讀音修正）、`build_u1.py`（→ u1.js）、`print_u1.py`（A4 題目卷／解析 PDF）、`app.template.html`（頁面範本，{{FONT}} {{BACK}} {{BACKNAME}} {{PRINT}} {{EXTRA}}）。
+- 本站版：字型用 `/nini-daily/guoyu/fonts/edukai-5.1.ttf`，列印卷連到 nini-daily 的 `guowen/print/`。改完兩邊都要更新。

@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SALT = base64.b64decode('ZmlmaS1leGFtLXNhbHQtMjAyNg==')   # 固定 salt：全站共用一把金鑰，輸入一次密碼就能開每一科
 ITER = 600000
-PAGES = {'': '段考複習', 'math': '數學段考複習', 'science': '理化段考複習', 'social': '社會段考複習', 'chinese': '國文段考複習'}
+PAGES = {'': '段考複習', 'math': '數學段考複習', 'science': '理化段考複習', 'social': '社會段考複習', 'chinese': '國文段考複習', 'guowen': '國文講義練習'}
 SECRET_DIRS = ['tools/units', 'tools/p115', 'tools/legacy']
 SRC = os.path.join(ROOT, '_secret', 'src.enc')
 
