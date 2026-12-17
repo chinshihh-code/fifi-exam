@@ -282,3 +282,7 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
 《114國中國文大滿貫主題探索》講義的練習頁，nini-daily（/nini-daily/guowen/，給妹妹，公開）與本站 guowen/（加密）共用同一份頁面。
 - 原始檔在 `tools/units/guowen/`（加密備份內）：`src_u1.py`、`src_u1_q.py`（單元壹抄錄）、`zyfix.py`（臺灣讀音修正）、`build_u1.py`（→ u1.js）、`print_u1.py`（A4 題目卷／解析 PDF）、`app.template.html`（頁面範本，{{FONT}} {{BACK}} {{BACKNAME}} {{PRINT}} {{EXTRA}}）。
 - 本站版：字型用 `/nini-daily/guoyu/fonts/edukai-5.1.ttf`，列印卷連到 nini-daily 的 `guowen/print/`。改完兩邊都要更新。
+- **單元貳 分辨字音（p.21～32，2026-12-17）**：`src_u2.py`、`src_u2_q.py`（抄錄，注音照講義逐字抄，不用 pypinyin）、`build_u2.py`（→ u2.js）、`print_u2.py`（A4 題目卷／解析）。
+  資料多了 `ask:'zy'`：題目改成「看字選注音」（答案是注音，`ansOf()`）；組內讀音不足 3 種時用同音不同調補干擾選項（`bad`）。
+  第1站 91 組 364 詞、第2站 124 字 464 詞（`h`＝字）、第3站 12 類 245 詞（`cat`）、即時操練 48 題（接在各站最後一回）、學前檢測 42 題（`pre.parts`）、會考題 16 題。
+  頁面範本已改成單元壹（字形）、單元貳（字音）兩種都支援；新增字音單元照 u2 的資料格式即可。
