@@ -11,7 +11,7 @@ JS = r'''
 /* ---------- 問 AI（Gemini）：看完解析還有疑問，當下問 ---------- */
 const AI_MODEL = 'gemini-2.5-flash', AI_SUBJ = '%SUBJ%', AI_KEYNAME = 'FIFI_GEMINI_KEY';
 let AILOG = shareRec(LS.get('%PFX%_AI', {}), (a, b) => b.concat(a), '%PFX%_AI');
-const AICHAT = {}, AIOPEN = {};
+const AICHAT = {}, AIOPEN = {}, AIPICS = {};   // AIPICS：準備送出的算式照片（不存）
 const aiKey = () => { try { return localStorage.getItem(AI_KEYNAME) || ''; } catch (e) { return ''; } };
 const aiPlain = s => String(s || '').replace(/<\/?(b|i|u|em|strong|br|span|sub|sup|div)\b[^>]*>/gi, '');   // 只拿掉真的標籤（數學式裡的 < > 要留著）
 function aiAnsTxt(q, v){
@@ -46,6 +46,20 @@ async function aiImgPart(q){
     const d = await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b); });
     return { inlineData: { mimeType: 'image/jpeg', data: String(d).split(',')[1] } }; } catch (e) { return null; }
 }
+// 拍算式：縮到長邊 1600px 的 JPEG，最多 2 張；照片只在這次對話用，不存
+function aiPickPics(id, el){
+  const fs = [...(el.files || [])]; el.value = '';
+  const cur = AIPICS[id] = AIPICS[id] || [];
+  fs.slice(0, 2 - cur.length).forEach(f => {
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); cur.push(c.toDataURL('image/jpeg', 0.85)); aiKeepText(() => aiRender(id)); };
+    img.src = url;
+  });
+}
+function aiKeepText(fn){ const t = document.getElementById('aiq'), v = t ? t.value : ''; fn(); const n = document.getElementById('aiq'); if (n && v) n.value = v; }
+function aiPhotoAsk(id){ const t = document.getElementById('aiq'); if (t && !t.value.trim()) t.value = '幫我看我的算式哪一步錯了'; if (!(AIPICS[id] || []).length) document.getElementById('aifile').click(); }
 function aiFmt(s){
   return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 }
@@ -55,12 +69,16 @@ function aiBox(q, ok){
   if (!aiKey()) return `<div id="aibox" class="aibox mt2"><div class="aiwrap"><b>🤖 問 AI</b>
     <div class="small mt2">第一次使用要輸入 Gemini API 金鑰（只存在這台裝置，不會上傳到網站）。到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 建立金鑰後貼上：</div>
     <div class="row mt2"><input id="aikeyin" type="password" class="aiin" placeholder="貼上金鑰（AIza 開頭）" style="flex:1"><button class="btn btn-primary btn-sm" onclick="aiSaveKey('${id}')">儲存</button></div></div></div>`;
+  const pics = AIPICS[id] || [], busy = AICHAT[id + '_busy'];
   const chips = (ok ? [] : ['為什麼我選的不對？']).concat(['解析哪一步怎麼來的？請一步一步講', '可以換個更簡單的方法講嗎？', '這個觀念可以舉個例子嗎？']);
   return `<div id="aibox" class="aibox mt2"><div class="aiwrap"><div class="row" style="align-items:center"><b style="flex:1">🤖 問 AI</b><button class="pill" onclick="AIOPEN['${id}']=0;aiRender('${id}')">收起</button></div>
     ${msgs.length ? '' : `<div class="muted small mt2">說說看是哪裡不懂（例如「第 2 步為什麼要移項？」），或點下面的問題。</div>`}
-    <div class="aimsgs">${msgs.map(m => `<div class="aim ${m.r === 'u' ? 'u' : 'm'}">${m.r === 'u' ? esc(m.x) : aiFmt(m.x)}</div>`).join('')}${AICHAT[id + '_busy'] ? '<div class="aim m muted">思考中…</div>' : ''}</div>
+    <div class="aimsgs">${msgs.map(m => `<div class="aim ${m.r === 'u' ? 'u' : 'm'}">${m.r === 'u' ? esc(m.x) + ((m.pics || []).length ? `<div class="aipics">${m.pics.map(d => `<img src="${d}" alt="">`).join('')}</div>` : '') : aiFmt(m.x)}</div>`).join('')}${AICHAT[id + '_busy'] ? '<div class="aim m muted">思考中…</div>' : ''}</div>
     <div class="aichips">${chips.map(c => `<button class="pill" onclick="aiAsk('${id}', ${JSON.stringify(c).replace(/"/g, '&quot;')})" ${AICHAT[id + '_busy'] ? 'disabled' : ''}>${esc(c)}</button>`).join('')}</div>
-    <div class="row mt2"><textarea id="aiq" class="aiin" rows="2" placeholder="哪裡不懂？打字問…" style="flex:1"></textarea><button class="btn btn-primary btn-sm" onclick="aiAsk('${id}')" ${AICHAT[id + '_busy'] ? 'disabled' : ''}>送出</button></div>
+    <div class="aichips"><button class="pill" onclick="aiPhotoAsk('${id}')" ${busy ? 'disabled' : ''}>📷 幫我看我的算式哪一步錯了</button></div>
+    ${pics.length ? `<div class="aipics mt2">${pics.map((d, k) => `<span class="aipic"><img src="${d}" alt=""><button onclick="AIPICS['${id}'].splice(${k},1);aiKeepText(()=>aiRender('${id}'))">✕</button></span>`).join('')}</div>` : ''}
+    <input id="aifile" type="file" accept="image/*" multiple style="display:none" onchange="aiPickPics('${id}', this)">
+    <div class="row mt2"><button class="btn btn-soft btn-sm" title="拍算式或選照片（最多 2 張）" onclick="document.getElementById('aifile').click()" ${busy || pics.length >= 2 ? 'disabled' : ''}>📷${pics.length ? ` ${pics.length}/2` : ''}</button><textarea id="aiq" class="aiin" rows="2" placeholder="哪裡不懂？打字問，也可以拍算式…" style="flex:1"></textarea><button class="btn btn-primary btn-sm" onclick="aiAsk('${id}')" ${AICHAT[id + '_busy'] ? 'disabled' : ''}>送出</button></div>
     <div class="muted small mt2" style="text-align:right"><a href="javascript:void 0" onclick="if(confirm('要更換 Gemini 金鑰嗎？')){localStorage.removeItem(AI_KEYNAME);aiRender('${id}')}">更換金鑰</a></div></div></div>`;
 }
 function aiCur(id){ const z = ST.quiz; if (!z) return {}; const i = z.list.indexOf(id); const picked = i >= 0 ? (z.ans[i] ?? null) : null;
@@ -70,13 +88,16 @@ function aiRender(id){ const el = document.getElementById('aibox'); if (!el) ret
 function aiOpen(id){ AIOPEN[id] = 1; aiRender(id); const t = document.getElementById('aiq'); if (t) t.focus({ preventScroll: true }); }
 function aiSaveKey(id){ const v = (document.getElementById('aikeyin') || {}).value || ''; if (!v.trim()) return; try { localStorage.setItem(AI_KEYNAME, v.trim()); } catch (e) {} aiRender(id); }
 async function aiAsk(id, text){
-  const ta = document.getElementById('aiq'); const t = (text || (ta && ta.value) || '').trim(); if (!t || AICHAT[id + '_busy']) return;
+  const ta = document.getElementById('aiq'); const pics = (AIPICS[id] || []).slice();
+  const t = (text || (ta && ta.value) || '').trim() || (pics.length ? '幫我看我的算式哪一步錯了' : ''); if (!t || AICHAT[id + '_busy']) return;
   const { q, picked, ok } = aiCur(id); const msgs = AICHAT[id] = AICHAT[id] || [];
-  msgs.push({ r: 'u', x: t, t: Date.now() }); AICHAT[id + '_busy'] = 1; aiRender(id);
+  msgs.push({ r: 'u', x: t, t: Date.now(), pics }); AIPICS[id] = []; AICHAT[id + '_busy'] = 1; aiRender(id);
+  const picParts = m => (m.pics || []).map(d => ({ inlineData: { mimeType: 'image/jpeg', data: d.split(',')[1] } }));
+  const picNote = m => (m.pics || []).length ? `\n（附上 ${m.pics.length} 張學生自己的算式照片，請逐行對照，指出從哪一行開始錯、為什麼錯，不要直接整題重算給她。）` : '';
   let reply;
   try {
-    const first = [{ text: aiContext(q, picked, ok) + '\n\n學生的問題：' + msgs[0].x }]; const img = await aiImgPart(q); if (img) first.push(img);
-    const contents = msgs.map((m, k) => k === 0 ? { role: 'user', parts: first } : { role: m.r === 'u' ? 'user' : 'model', parts: [{ text: m.x }] });
+    const first = [{ text: aiContext(q, picked, ok) + '\n\n學生的問題：' + msgs[0].x + picNote(msgs[0]) }]; const img = await aiImgPart(q); if (img) first.push(img); first.push(...picParts(msgs[0]));
+    const contents = msgs.map((m, k) => k === 0 ? { role: 'user', parts: first } : { role: m.r === 'u' ? 'user' : 'model', parts: [{ text: m.x + (m.r === 'u' ? picNote(m) : '') }, ...(m.r === 'u' ? picParts(m) : [])] });
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`, { method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': aiKey() },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYS() }] }, contents, generationConfig: { temperature: 0.4, maxOutputTokens: 2048 } }) });
@@ -86,7 +107,7 @@ async function aiAsk(id, text){
     else reply = ((j.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('').trim() || '⚠ AI 沒有回答，換個問法再試一次。';
   } catch (e) { reply = '⚠ 連不上 AI，請確認網路後再試。'; }
   msgs.push({ r: 'm', x: reply, t: Date.now() }); delete AICHAT[id + '_busy'];
-  if (!ok && !/^⚠/.test(reply)){ const L = AILOG[id] = (AILOG[id] || []).concat([msgs[msgs.length - 2], msgs[msgs.length - 1]]).slice(-40); AILOG[id] = L; LS.set('%PFX%_AI', AILOG); }
+  if (!ok && !/^⚠/.test(reply)){ const u = msgs[msgs.length - 2]; const L = AILOG[id] = (AILOG[id] || []).concat([{ r: 'u', x: u.x + ((u.pics || []).length ? '（附了照片）' : ''), t: u.t }, msgs[msgs.length - 1]]).slice(-40); AILOG[id] = L; LS.set('%PFX%_AI', AILOG); }
   aiRender(id);
 }
 function aiLogHTML(q){
@@ -102,6 +123,8 @@ CSS = '''/*AI-CSS*/
 .aim{padding:.55rem .75rem;border-radius:12px;line-height:1.7;max-width:92%}
 .aim.u{align-self:flex-end;background:#efe3d8}.aim.m{align-self:flex-start;background:#eef2ec}
 .aichips{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.6rem}
+.aipics{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.4rem}.aipics img{max-height:120px;max-width:180px;border-radius:8px;border:1px solid #e2d8cc}
+.aipic{position:relative}.aipic button{position:absolute;top:-8px;right:-8px;border:0;border-radius:50%;width:24px;height:24px;background:#a0524a;color:#fff;font-size:.8rem}
 .aiin{border:1px solid var(--line-soft,#e2d8cc);border-radius:10px;padding:.5rem .6rem;font:inherit;font-size:1rem;background:#fff;resize:vertical}
 /*AI-CSS-END*/
 '''
