@@ -28,6 +28,12 @@ async function hpPrint(btn){
 }
 /*HPPRINT-JS-END*/
 '''
+CSS = """/*HPPRINT-CSS*/
+.hpage .pprev .prevbox{background:#fff;border:1px dashed #999;border-radius:4px;padding:.3rem .55rem;margin:.1rem 0 .5rem;font-size:10.5pt}
+.hpage .pprev .prevbox::before{content:"前面的題目（這題要接著看）";display:block;font-size:9pt;color:#555;font-weight:700}
+.hpage .pprev .pq{display:block;margin:.15rem 0}
+/*HPPRINT-CSS-END*/
+"""
 for subj in (sys.argv[1:] or ['math', 'science', 'social', 'chinese']):
     p = f'{subj}/app.html'; s = open(p, encoding='utf-8').read()
     s = re.sub(r'\n?/\*HPPRINT-JS\*/.*?/\*HPPRINT-JS-END\*/\n?', '\n', s, flags=re.S)
@@ -35,4 +41,7 @@ for subj in (sys.argv[1:] or ['math', 'science', 'social', 'chinese']):
     s = s.replace('onclick="window.print()">🖨 列印</button>', 'onclick="hpPrint(this)">🖨 列印</button>')
     assert 'hpPrint(this)' in s, subj
     i = s.index('</script>', s.index('function renderQuiz(){')); s = s[:i] + JS + s[i:]
+    # 列印的「前面的題目」框：.pq 在列印版是 flex（題號＋內容），框裡的題目被擠成好幾欄 → 改成一般段落
+    s = re.sub(r'/\*HPPRINT-CSS\*/.*?/\*HPPRINT-CSS-END\*/\n?', '', s, flags=re.S)
+    i = s.index('</style>'); s = s[:i] + CSS + s[i:]
     open(p, 'w', encoding='utf-8').write(s); print(subj, n, 'buttons')

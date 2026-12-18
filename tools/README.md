@@ -343,3 +343,6 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
 
 ### 主畫面 App 列印 → PDF（2026-12-18，`tools/printpatch.py`，四科頁面，可重複執行）
 - iPad 從主畫面圖示開（standalone）時 `window.print()` 沒反應。列印預覽的「🖨 列印」改呼叫 `hpPrint(this)`：Safari 照舊 `window.print()`；主畫面 App 用 `lib/html2pdf.bundle.min.js`（html2pdf.js 0.10.2，MIT，放 repo 不靠 CDN）把 `.hpage` 轉 A4 PDF，再 `navigator.share` 跳分享選單（列印／存到檔案）。測試可設 `window.HP_FORCE_PDF=1`。
+
+- 2026-12-18 Gemini 型號：`gemini-2.5-flash` 已不開放新金鑰。改成 `AI_MODELS` 依序試（家長選 `gemini-3.5-flash-lite` 優先 → `gemini-3.5-flash` → `gemini-3.1-flash-lite`），404／「no longer available」時換下一個，錯誤訊息若寫「use models/xxx」就插入試；能用的記在 localStorage `FIFI_GEMINI_MODEL`。拿掉 temperature／maxOutputTokens（Gemini 3 建議用預設；思考模型 token 上限太小會沒回答）。
+- 2026-12-18 列印版「前面的題目」框（`.pprev`）：`.pq` 在列印版是 flex，框裡題目被擠成多欄 → printpatch 的 HPPRINT-CSS 改成一般段落並加小標。

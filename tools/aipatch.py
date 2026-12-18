@@ -9,7 +9,8 @@ SUBJ = {'math': '數學', 'science': '理化', 'social': '社會', 'chinese': '�
 JS = r'''
 /*AI-JS*/
 /* ---------- 問 AI（Gemini）：看完解析還有疑問，當下問 ---------- */
-const AI_MODEL = 'gemini-2.5-flash', AI_SUBJ = '%SUBJ%', AI_KEYNAME = 'FIFI_GEMINI_KEY';
+// 型號會被 Google 停用：依序試，能用的記在 FIFI_GEMINI_MODEL；錯誤訊息若建議新型號就改用（2026-12-18）
+const AI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-flash-lite'], AI_SUBJ = '%SUBJ%', AI_KEYNAME = 'FIFI_GEMINI_KEY';
 let AILOG = shareRec(LS.get('%PFX%_AI', {}), (a, b) => b.concat(a), '%PFX%_AI');
 const AICHAT = {}, AIOPEN = {}, AIPICS = {};   // AIPICS：準備送出的算式照片（不存）
 const aiKey = () => { try { return localStorage.getItem(AI_KEYNAME) || ''; } catch (e) { return ''; } };
@@ -98,10 +99,23 @@ async function aiAsk(id, text){
   try {
     const first = [{ text: aiContext(q, picked, ok) + '\n\n學生的問題：' + msgs[0].x + picNote(msgs[0]) }]; const img = await aiImgPart(q); if (img) first.push(img); first.push(...picParts(msgs[0]));
     const contents = msgs.map((m, k) => k === 0 ? { role: 'user', parts: first } : { role: m.r === 'u' ? 'user' : 'model', parts: [{ text: m.x + (m.r === 'u' ? picNote(m) : '') }, ...(m.r === 'u' ? picParts(m) : [])] });
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`, { method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': aiKey() },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYS() }] }, contents, generationConfig: { temperature: 0.4, maxOutputTokens: 2048 } }) });
-    const j = await r.json().catch(() => ({}));
+    const body = JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYS() }] }, contents });
+    let saved = ''; try { saved = localStorage.getItem('FIFI_GEMINI_MODEL') || ''; } catch (e) {}
+    const tryList = [...new Set([saved, ...AI_MODELS].filter(Boolean))]; let r, j = {};
+    for (let k = 0; k < tryList.length && k < 6; k++){
+      const model = tryList[k];
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': aiKey() }, body });
+      j = await r.json().catch(() => ({}));
+      if (r.ok){ try { localStorage.setItem('FIFI_GEMINI_MODEL', model); } catch (e) {} break; }
+      const em = (j.error && j.error.message) || '';
+      if (r.status === 404 || /no longer available|not found|not supported|deprecated|retired/i.test(em)){
+        if (model === saved) try { localStorage.removeItem('FIFI_GEMINI_MODEL'); } catch (e) {}
+        const sug = (em.match(/use (?:models\/)?(gemini-[\w.-]+)/i) || [])[1]; if (sug && !tryList.includes(sug)) tryList.splice(k + 1, 0, sug);
+        continue;
+      }
+      break;
+    }
     if (!r.ok){ const m = (j.error && j.error.message) || r.status;
       reply = r.status === 400 || r.status === 403 ? `⚠ 金鑰好像不正確或沒有權限（${m}）。可以按下面「更換金鑰」重新輸入。` : r.status === 429 ? '⚠ 免費版的使用次數暫時用完了，等一下（或明天）再問。' : `⚠ AI 暫時沒有回應（${m}），等一下再試。`; }
     else reply = ((j.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('').trim() || '⚠ AI 沒有回答，換個問法再試一次。';
