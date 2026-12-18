@@ -346,3 +346,4 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
 
 - 2026-12-18 Gemini 型號：`gemini-2.5-flash` 已不開放新金鑰。改成 `AI_MODELS` 依序試（家長選 `gemini-3.5-flash-lite` 優先 → `gemini-3.5-flash` → `gemini-3.1-flash-lite`），404／「no longer available」時換下一個，錯誤訊息若寫「use models/xxx」就插入試；能用的記在 localStorage `FIFI_GEMINI_MODEL`。拿掉 temperature／maxOutputTokens（Gemini 3 建議用預設；思考模型 token 上限太小會沒回答）。
 - 2026-12-18 列印版「前面的題目」框（`.pprev`）：`.pq` 在列印版是 flex，框裡題目被擠成多欄 → printpatch 的 HPPRINT-CSS 改成一般段落並加小標。
+- 2026-12-18 型號順序依科目（家長選）：數學、理化 `gemini-3.5-flash` → `3.5-flash-lite` → `3.1-flash-lite`；社會、國文 `3.5-flash-lite` → `3.5-flash` → `3.1-flash-lite`。記住的型號改存 `FIFI_GEMINI_MODEL_<PFX>`，且只在原型號被停用（404）時才記。太忙（500/503）→ 等 2 秒重試同型號一次再換下一個；額度用完（429）→ 換下一個。錯誤訊息全改中文（原文印在 console）。

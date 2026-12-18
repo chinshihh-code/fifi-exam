@@ -10,7 +10,8 @@ JS = r'''
 /*AI-JS*/
 /* ---------- 問 AI（Gemini）：看完解析還有疑問，當下問 ---------- */
 // 型號會被 Google 停用：依序試，能用的記在 FIFI_GEMINI_MODEL；錯誤訊息若建議新型號就改用（2026-12-18）
-const AI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-flash-lite'], AI_SUBJ = '%SUBJ%', AI_KEYNAME = 'FIFI_GEMINI_KEY';
+// 數學、理化先用 3.5-flash（講解較可靠），社會、國文先用 3.5-flash-lite（家長 2026-12-18 決定）
+const AI_MODELS = /數學|理化/.test('%SUBJ%') ? ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] : ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-flash-lite'], AI_MKEY = 'FIFI_GEMINI_MODEL_%PFX%', AI_SUBJ = '%SUBJ%', AI_KEYNAME = 'FIFI_GEMINI_KEY';
 let AILOG = shareRec(LS.get('%PFX%_AI', {}), (a, b) => b.concat(a), '%PFX%_AI');
 const AICHAT = {}, AIOPEN = {}, AIPICS = {};   // AIPICS：準備送出的算式照片（不存）
 const aiKey = () => { try { return localStorage.getItem(AI_KEYNAME) || ''; } catch (e) { return ''; } };
@@ -100,24 +101,35 @@ async function aiAsk(id, text){
     const first = [{ text: aiContext(q, picked, ok) + '\n\n學生的問題：' + msgs[0].x + picNote(msgs[0]) }]; const img = await aiImgPart(q); if (img) first.push(img); first.push(...picParts(msgs[0]));
     const contents = msgs.map((m, k) => k === 0 ? { role: 'user', parts: first } : { role: m.r === 'u' ? 'user' : 'model', parts: [{ text: m.x + (m.r === 'u' ? picNote(m) : '') }, ...(m.r === 'u' ? picParts(m) : [])] });
     const body = JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYS() }] }, contents });
-    let saved = ''; try { saved = localStorage.getItem('FIFI_GEMINI_MODEL') || ''; } catch (e) {}
-    const tryList = [...new Set([saved, ...AI_MODELS].filter(Boolean))]; let r, j = {};
-    for (let k = 0; k < tryList.length && k < 6; k++){
+    // 型號：先用記住的（只有原型號被停用時才會記），再照 AI_MODELS 順序。
+    // 太忙（500/503）→ 等 2 秒重試一次，再換下一個型號；額度用完（429）→ 換下一個型號；型號停用（404）→ 換下一個並記住。
+    let saved = ''; try { saved = localStorage.getItem(AI_MKEY) || ''; } catch (e) {}
+    const tryList = [...new Set([saved, ...AI_MODELS].filter(Boolean))]; let r, j = {}, retried = {}, gotDep = false;
+    for (let k = 0; k < tryList.length && k < 8; k++){
       const model = tryList[k];
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': aiKey() }, body });
       j = await r.json().catch(() => ({}));
-      if (r.ok){ try { localStorage.setItem('FIFI_GEMINI_MODEL', model); } catch (e) {} break; }
+      if (r.ok){ try { if (gotDep) localStorage.setItem(AI_MKEY, model); } catch (e) {} break; }
       const em = (j.error && j.error.message) || '';
       if (r.status === 404 || /no longer available|not found|not supported|deprecated|retired/i.test(em)){
-        if (model === saved) try { localStorage.removeItem('FIFI_GEMINI_MODEL'); } catch (e) {}
+        gotDep = true; if (model === saved) try { localStorage.removeItem(AI_MKEY); } catch (e) {}
         const sug = (em.match(/use (?:models\/)?(gemini-[\w.-]+)/i) || [])[1]; if (sug && !tryList.includes(sug)) tryList.splice(k + 1, 0, sug);
         continue;
       }
+      if (r.status === 500 || r.status === 503 || /high demand|overloaded|unavailable/i.test(em)){
+        if (!retried[model]){ retried[model] = 1; await new Promise(z => setTimeout(z, 2000)); k--; }
+        continue;
+      }
+      if (r.status === 429) continue;
       break;
     }
     if (!r.ok){ const m = (j.error && j.error.message) || r.status;
-      reply = r.status === 400 || r.status === 403 ? `⚠ 金鑰好像不正確或沒有權限（${m}）。可以按下面「更換金鑰」重新輸入。` : r.status === 429 ? '⚠ 免費版的使用次數暫時用完了，等一下（或明天）再問。' : `⚠ AI 暫時沒有回應（${m}），等一下再試。`; }
+      reply = r.status === 400 || r.status === 403 ? '⚠ 金鑰好像不正確或沒有權限。可以按下面「更換金鑰」重新輸入。'
+        : r.status === 429 ? '⚠ 今天免費版的使用次數用完了，明天再問，或先把問題記下來。'
+        : r.status === 500 || r.status === 503 || /high demand|overloaded|unavailable/i.test(m) ? '⚠ Gemini 現在太忙了，過一兩分鐘再按一次。'
+        : r.status === 404 ? '⚠ 目前找不到能用的 Gemini 型號，請告訴媽媽，網站可能要更新。'
+        : '⚠ AI 暫時沒有回應，等一下再試。'; console.warn('Gemini', r.status, m); }
     else reply = ((j.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('').trim() || '⚠ AI 沒有回答，換個問法再試一次。';
   } catch (e) { reply = '⚠ 連不上 AI，請確認網路後再試。'; }
   msgs.push({ r: 'm', x: reply, t: Date.now() }); delete AICHAT[id + '_busy'];
