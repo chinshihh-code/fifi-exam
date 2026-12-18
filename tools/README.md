@@ -340,3 +340,6 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
 - `mkunit.py` 把題幹的 `\n` 轉換行時，`\neq` 也被轉成「換行＋eq」。改成只轉後面不是英文字母的 `\n`（`re.sub(r'\\n(?![a-zA-Z])', …)`）。修好數學 4-1 三題、4-2 四題。
 - 理化 phy-ch5.py 的 `G5` 題組文字沒用 r 字串，`\frac`、`\times` 變成控制字元 → 改成 r"…"（卷10 素養 29、30）。
 - 新規格檔裡有 LaTeX 的字串一律用 r"…"。
+
+### 主畫面 App 列印 → PDF（2026-12-18，`tools/printpatch.py`，四科頁面，可重複執行）
+- iPad 從主畫面圖示開（standalone）時 `window.print()` 沒反應。列印預覽的「🖨 列印」改呼叫 `hpPrint(this)`：Safari 照舊 `window.print()`；主畫面 App 用 `lib/html2pdf.bundle.min.js`（html2pdf.js 0.10.2，MIT，放 repo 不靠 CDN）把 `.hpage` 轉 A4 PDF，再 `navigator.share` 跳分享選單（列印／存到檔案）。測試可設 `window.HP_FORCE_PDF=1`。
