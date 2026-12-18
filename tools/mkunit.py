@@ -68,13 +68,13 @@ def build(spec):
         rn = ('卷%d' if y115 else '第%d回') % x['rnd']
         qs.append(dict(id=qid, no=x['label'], c=x['c'], src='%s・%s %s' % (PAPER[x['paper']], rn, x['label']), st='考卷',
                        pk='p%s%d' % (x['paper'], x['rnd']), pname='%s・%s（%s）' % (PAPER[x['paper']], rn, RND.get(x['rnd'], '')),
-                       pord=order.get(x['paper'], 99) * 100 + x['rnd'], ctx=x['ctx'], fig=x['fig'], q=x['q'].replace('\\n', '\n'),
+                       pord=order.get(x['paper'], 99) * 100 + x['rnd'], ctx=x['ctx'], fig=x['fig'], q=re.sub(r'\\n(?![a-zA-Z])', '\n', x['q']),
                        o=x['o'], a=1 if fill else x['a'], e=e, h=[], rep=False, img=x['img'], imgnote='', fh=x['fh'], maps=[], chk='',
                        orig='', fill=fill, ans=x['ans'], pno=kind(x['label']) * 100 + num(x['label'])))
         if y115: qs[-1]['yr'] = 115
         if x['dup']: qs[-1]['dup'] = x['dup']
     for q in qs:
-        q['q'] = q['q'].replace('\\n', '\n')
+        q['q'] = re.sub(r'\\n(?![a-zA-Z])', '\n', q['q'])   # \neq 等 LaTeX 指令不能當換行（2026-12-18）
         if isinstance(q.get('dup'), tuple): q['dup'] = idmap[q['dup']]
     ids = {q['id'] for q in qs}
     dup = [k for k, v in collections.Counter(q['id'] for q in qs).items() if v > 1]
