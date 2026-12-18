@@ -62,6 +62,8 @@ async def smoke(subj, port):
                     ncl += 1
                     try:
                         await asyncio.wait_for(pg.evaluate("h=>{eval(h)}", h), 8)
+                        # 做過的組會先跳「只做未做的／上次錯的／整組重做」選擇（2026-12-18）→ 選整組重做
+                        await pg.evaluate("()=>{ if (document.getElementById('prun')) prGo('all'); }")
                         if not await pg.evaluate("!!(ST.quiz&&ST.quiz.list.length)"): raise Exception('沒有進入測驗')
                     except Exception as e:
                         ok = False; print('  ✘', uid, cid, h[:60], str(e)[:150])

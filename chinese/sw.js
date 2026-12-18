@@ -1,5 +1,5 @@
 // 自動產生，勿手改
-const VER = 'chi-8d4f6468';
+const VER = 'chi-f8e5f4ad';
 const FILES = ["./", "index.html", "app.enc"];
 self.addEventListener('install', e => {
   self.skipWaiting();
