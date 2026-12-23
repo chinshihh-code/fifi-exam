@@ -25,6 +25,7 @@ CSS = r"""/*XP-CSS*/
 .xq .xno u{text-decoration:none;display:inline-block;width:1.65em;text-align:right}.xq.nf .xno u{width:1.3em}
 .xt{white-space:pre-line}
 .xo{display:grid;gap:0 .8em}.xo>span{display:block;padding-left:1.55em}.xo>span>em{font-style:normal;display:inline-block;width:1.55em;margin-left:-1.55em}
+.xo.run{display:block}.xo.run>span{display:inline;padding:0;margin-right:.9em}.xo.run>span>em{width:auto;margin:0 .1em 0 0}
 .xim{display:block;margin:.2em 0;max-width:100%}.xim.fr{float:right;margin:.1em 0 .2em .6em}
 .xbox{border:.3mm solid #000;padding:.35em .6em;margin:.1em 0 .2em;display:flow-root;white-space:pre-line}
 .xfig{border:.2mm solid #888;padding:.2em .5em;margin:.2em 0;white-space:pre-line}
@@ -32,7 +33,8 @@ CSS = r"""/*XP-CSS*/
 .xr,.xr .katex{color:#d0021b!important;font-weight:700}
 .xe{white-space:pre-line;font-size:.94em;padding-left:1.7em;color:#123c69}.xe.last{padding-bottom:.5em}
 .xsrc{font-size:.78em;color:#555;white-space:nowrap}
-.xpage .katex{font-size:1.04em}.xpage .mfig svg{max-width:100%;height:auto}
+.xpage .katex{font-size:1.04em}.xpage .mfig{float:right;width:40mm;margin:0 0 .3em .6em;padding:0;border:0;background:none;text-align:center;line-height:1.2;font-size:.85em}.xpage .mfig svg{width:100%;max-height:44mm;height:auto}
+.xtwo{display:grid;grid-template-columns:1fr 1fr}
 .xmeas{position:absolute;left:-9999px;top:0;height:auto;overflow:visible;margin:0}
 #hprint .xwrap{overflow-x:auto}
 @media print{@page xp{size:A4;margin:0}body.hprinting.xprint{page:xp;margin:0;padding:0}body.hprinting.xprint .xpage{page:xp;margin:0;break-after:page;page-break-after:always}body.hprinting.xprint .xpage:last-child{break-after:auto;page-break-after:auto}}
@@ -41,26 +43,27 @@ CSS = r"""/*XP-CSS*/
 JS = r"""
 /*XP-JS*/
 // 列印整份考卷：照原卷排版（tools/examprint.py 產生，勿直接改）
-const XP_SECS = __SECS__;
+const XP_SECS = __SECS__, XP_SUBJ = '__SUBJ__', XP_NAME = '__NAME__';
+const XP_SAME = __SAME__, xpSame = x => XP_SAME[x] || x;   // 同一題組重複截的同一張圖
 const xpMath = el => { if (typeof renderMath === 'function') renderMath(el); };
 const xpAns = q => (Array.isArray(q.a) ? q.a : [q.a]).map(k => 'ABCDE'[k]).join('');
 const xpFill = q => q.fill || !(q.o || []).length;
 function xpBlanks(q, ans){   // ＿＿ → 底線；解析版把答案寫在線上（空格數和答案數對得起來才填）
-  let t = qh(q.q); const n = (t.match(/＿+/g) || []).length;
+  let t = qh(q.pq || q.q); const n = (t.match(/＿+/g) || []).length;
   let A = null;
   if (ans && n){ if (n === 1) A = [q.ans]; else { const p = String(q.ans).split(/\s*[(（]\d+[)）]\s*/).filter(x => x.trim()); if (p.length === n) A = p.map(x => x.replace(/[\s　]+$/, '')); } }
-  let i = 0; t = t.replace(/＿+/g, () => A ? `<span class="xbl xr">${A[i++]}</span>` : '<span class="xbl">&nbsp;</span>');
+  let i = 0; t = t.replace(/＿+/g, x => { const w = q.pq && x.length === 2 && !/【/.test(t) ? ' style="min-width:3.4em"' : x.length > 2 ? ` style="min-width:${Math.min(x.length * (q.pq ? 1.35 : 1), 26)}em;max-width:100%"` : ''; return A ? `<span class="xbl xr"${w}>${A[i++]}</span>` : `<span class="xbl"${w}>&nbsp;</span>`; });
   return { t, done: !!A };
 }
 function xpImg(id){ return `<img class="xim" src="img/${id}.jpg" alt="">`; }
 function xpQ(q, no, ans, o){
   const f = xpFill(q), b = f ? xpBlanks(q, ans) : { t: qh(q.q) };
   const body = `<div class="xno">${f ? '' : `(<i class="${ans ? 'xr' : ''}">${ans ? xpAns(q) : ''}</i>)`}<u>${no}.</u></div>
-    ${q.img && !o.noimg ? xpImg(q.img) : ''}<div class="xt">${b.t}${o.src ? ` <span class="xsrc">〔${esc(o.src)}〕</span>` : ''}</div>
-    ${q.fig ? `<div class="xfig">${esc(q.fig)}</div>` : ''}${q.fh || ''}
-    ${f ? '' : `<div class="xo">${q.o.map((t, k) => `<span><em>(${'ABCDE'[k]})</em>${qh(t)}</span>`).join('')}</div>`}
-    ${o.calc ? `<div>【解】${ans ? `<span class="xr">${q.ans}</span>` : ''}</div>` : (ans && f && !b.done ? `<div class="xr">答：${q.ans}</div>` : '')}`;
-  return { h: `<div class="xq${f ? ' nf' : ''}">${body}</div>`, gap: ans ? 0 : o.calc ? 1 : (f ? .2 : 0) };
+    ${q.img && !o.noimg ? xpImg(q.img) : ''}${q.fh || ''}<div class="xt">${b.t}${o.src ? ` <span class="xsrc">〔${esc(o.src)}〕</span>` : ''}</div>
+    ${q.fig ? `<div class="xfig">${esc(q.fig)}</div>` : ''}
+    ${f || q.o.every((t, k) => String(t).replace(/[()（）\s]/g, '') === 'ABCDE'[k]) ? '' : `<div class="xo">${q.o.map((t, k) => `<span><em>(${'ABCDE'[k]})</em>${qh(t)}</span>`).join('')}</div>`}
+    ${o.calc ? `<div>【解】${ans ? `<span class="xr">${q.ans}</span>` : ''}</div>` : (f && !b.done && (ans || !/＿/.test(q.pq || q.q)) ? (ans ? `<div class="xr">答：${q.ans}</div>` : '<div>答：<span class="xbl" style="min-width:70%">&nbsp;</span></div>') : '')}`;
+  return { h: `<div class="xq${f ? ' nf' : ''}">${body}</div>`, gap: ans ? 0 : o.calc ? 1 : (f && !q.pq ? .2 : 0) };
 }
 function xpBlocks(items, ans){   // items: [{sec}] 或 [{q,no,calc,src}]；keep＝不可和下一塊分開
   const B = [];
@@ -70,9 +73,11 @@ function xpBlocks(items, ans){   // items: [{sec}] 或 [{q,no,calc,src}]；keep�
     if (q.ctx){
       let a = i; while (a && items[a - 1].q && items[a - 1].q.ctx === q.ctx) a--;
       let z = i; while (items[z + 1] && items[z + 1].q && items[z + 1].q.ctx === q.ctx) z++;
-      noimg = z > a && !!q.img && items.slice(a, z + 1).every(x => x.q.img === q.img);
-      if (a === i) B.push({ h: `<div>※ 請閱讀下列敘述，回答第 ${it.no}${z > a ? `～${items[z].no}` : ''} 題：</div><div class="xbox">${noimg ? xpImg(q.img) : ''}${esc(q.ctx)}</div>`, keep: 1 });
+      noimg = z > a && !!q.img && items.slice(a, z + 1).every(x => xpSame(x.q.img) === xpSame(q.img));
+      if (a === i) B.push({ h: `<div>※ ${/^參考選項/.test(q.ctx) ? '請依句意選填' : '請閱讀下列敘述，回答'}第 ${it.no}${z > a ? `～${items[z].no}` : ''} 題：</div><div class="xbox">${noimg ? xpImg(xpSame(q.img)) : ''}${esc(q.ctx)}</div>`, keep: 1 });
     }
+    if ((it.prev || []).length) B.push({ h: `<div class="xbox"><b>前面的題目（下一題要接著看）</b>${it.prev.map(p => `<div>${p.ctx && p.ctx !== q.ctx ? esc(p.ctx) + '<br>' : ''}${p.img ? xpImg(p.img) : ''}${qh(p.q)}${p.fig ? `<div class="xfig">${esc(p.fig)}</div>` : ''}${p.fh || ''}${(p.o || []).length ? '<br>' + p.o.map((t, k) => `(${'ABCDE'[k]}) ${qh(t)}`).join('　') : ''}</div>`).join('')}</div>`, keep: 1 });
+    if (it.cols && !ans){ if (it.skip) return; const nx = items[i + 1], two = nx && nx.cols; if (two) nx.skip = 1; B.push({ h: `<div class="xtwo">${xpQ(q, it.no, 0, {}).h}${two ? xpQ(nx.q, nx.no, 0, {}).h : ''}</div>` }); return; }
     const r = xpQ(q, it.no, ans, { calc: it.calc, src: it.src, noimg });
     B.push({ h: r.h, gap: r.gap, keep: ans ? 1 : 0 });
     if (ans){ const L = String(q.e || '').split('\n').filter(x => x.trim()); if (!L.length) B[B.length - 1].keep = 0;
@@ -130,14 +135,16 @@ async function xpRender(title, items, ans, opt){
     m.style.fontSize = f + 'pt';
     ops.forEach(o => { o.style.gridTemplateColumns = 'repeat(4,max-content)'; });
     const wi = ops.map(o => [Math.max(...[...o.children].map(c => c.getBoundingClientRect().width)), o.parentNode.clientWidth - parseFloat(getComputedStyle(o.parentNode).paddingLeft), (o.parentNode.querySelector('img.fr') || {}).offsetWidth || 0, o.children.length]);
-    ops.forEach((o, i) => { const [w, c, fl, n] = wi[i], av = c - fl, gp = f * 1.07; o.style.gridTemplateColumns = (w + gp) * n - gp <= av ? `repeat(${n},minmax(0,1fr))` : w * 2 + gp <= av ? 'repeat(2,minmax(0,1fr))' : 'minmax(0,1fr)'; });
+    ops.forEach((o, i) => { const [w, c, fl, n] = wi[i], av = c - fl - (fl ? f : 0), gp = f * 1.07; o.style.gridTemplateColumns = (w + gp) * n - gp <= av ? `repeat(${n},minmax(0,1fr))` : w * 2 + gp <= av ? 'repeat(2,minmax(0,1fr))' : 'minmax(0,1fr)'; });
     el.forEach((e, i) => { B[i].ht = e.getBoundingClientRect().height; });
   };
   const pages = g => Math.ceil(xpFlow(B, g).length / 2);
   let f = 9.5, g = 0;
-  if (!ans){
-    const G0 = 32; let P = 2; f = 0;   // 計算題至少留 32mm；字最小 8.4pt，放不下就加一頁
-    for (; !f; P++) for (let t = 10.5; t >= 8.4; t -= .3){ measure(t); if (pages(G0) <= P){ f = t; break; } }
+  if (opt.hist){ f = 10; measure(f); g = ans ? 0 : 40; }
+  else if (!ans){
+    const G0 = 32; let P = 2; f = 0;   // 計算題至少留 32mm；字最小 8.2pt；放不下先把選項改成接著排（像原卷國文），再不行才加一頁
+    const tryP = () => { for (let t = 10.5; t >= 8.2; t -= .23){ measure(t); if (pages(G0) <= P) return f = t; } return 0; };
+    if (!tryP()){ ops.forEach(o => o.classList.add('run')); if (!tryP()){ ops.forEach(o => o.classList.remove('run')); for (P = 3; !tryP(); P++); } }
     measure(f); P = pages(G0); g = G0;
     if (B.some(b => b.gap)) while (g < 95 && pages(g + 2) <= P) g += 2;   // 剩下的空白平均留給計算、填充
   } else measure(f);
@@ -145,7 +152,7 @@ async function xpRender(title, items, ans, opt){
   let html = '';
   for (let p = 0; p < np; p++){
     const top = p ? XP_TOP2 : XP_TOP;
-    html += `<div class="xpage" style="font-size:${f}pt">${p ? '' : `<div class="xhd"><b>${esc(title)}${ans ? '　解析' : ''}</b>${ans ? '' : '<span>＿＿年＿＿班＿＿號</span><span>姓名：＿＿＿＿＿＿</span><span>得分：＿＿＿</span>'}</div>`}<div class="xmid" style="top:${top}mm;height:${XP_BOT - top}mm"></div><div class="xcol c0" style="top:${top}mm"></div><div class="xcol c1" style="top:${top}mm"></div><div class="xft">第 ${p + 1} 頁／共 ${np} 頁</div></div>`;
+    html += `<div class="xpage" style="font-size:${f}pt">${p ? '' : `<div class="xhd"><b${title.length > 22 && !ans ? ' style="font-size:11.5pt"' : ''}>${esc(title)}${ans ? '　解析' : ''}</b>${ans ? '' : '<span>＿＿年＿＿班＿＿號</span><span>姓名：＿＿＿＿＿＿</span>' + (opt.hist ? '' : '<span>得分：＿＿＿</span>')}</div>`}<div class="xmid" style="top:${top}mm;height:${XP_BOT - top}mm"></div><div class="xcol c0" style="top:${top}mm"></div><div class="xcol c1" style="top:${top}mm"></div><div class="xft">第 ${p + 1} 頁／共 ${np} 頁</div></div>`;
   }
   const wrap = document.getElementById('xwrap'); if (!wrap) return; wrap.innerHTML = html;
   const cs = wrap.querySelectorAll('.xcol');
@@ -183,24 +190,48 @@ async function xpPrint(btn){
   } catch (e) { console.error(e); btn.textContent = '🖨 列印'; alert('PDF 產生失敗，請確認網路後再試一次。'); }
   btn.disabled = false;
 }
+function xpLab(q){   // → [大題開頭, 題號]
+  let t = String(q.no || ''), m = q.pk && t.match(/^(\D+?)\s*(\d+)$/); if (m) return [m[1], +m[2]];
+  t = String(q.src || '').replace(/^.*?卷\s*\d+\s*(（.*?複習）)?\s*/, '');
+  m = t.match(/^(.*?)\s*(\d+)\s*題?$/); return m ? [m[1].replace(/\s*第$/, '').replace(/\s*[(（][一二三四五][)）]\s*$/, '').trim() || '第', +m[2]] : ['', 0];
+}
+function xpItems(qs, S){
+  const items = [], used = new Set();
+  S.forEach(([k, h, op]) => { op = op || {}; const L = qs.map(q => [q, xpLab(q)]).filter(x => x[1][0] === k); if (!L.length) return;
+    items.push({ sec: h }); L.sort((a, b) => a[1][1] - b[1][1]).forEach(([q, l]) => { used.add(q.id); items.push({ q, no: l[1], calc: op.calc, cols: op.cols }); }); });
+  if (used.size !== qs.length) console.error('XP 題數不符', used.size, qs.length, qs.filter(q => !used.has(q.id)).map(q => q.src).slice(0, 3).join('|'));
+  return items;
+}
 function xpPaper(key, ans){
   const p = papersOf(unitOf(ST.unit)).find(x => x.key === key), S = XP_SECS[key]; if (!p || !S) return;
-  const items = [], used = new Set();
-  S.forEach(([k, h]) => { items.push({ sec: h }); p.qs.forEach(q => { const m = String(q.no || '').match(/^(\D+?)\s*(\d+)$/); if (m && m[1] === k){ used.add(q.id); items.push({ q, no: +m[2], calc: /計算/.test(h) }); } }); });
-  if (used.size !== p.qs.length) console.error('XP 題數不符', key, used.size, p.qs.length);
-  return xpRender(p.name, items, ans);
+  return xpRender(`${XP_SUBJ === 'social' ? unitOf(ST.unit).subject : XP_NAME}　${p.name}`, xpItems(p.qs, S), ans);
 }
 const xpBtns = p => XP_SECS[p.key] ? `<button class="btn btn-soft btn-sm" onclick="xpPaper('${p.key}',0)">🖨 列印整份考卷</button><button class="btn btn-soft btn-sm" onclick="xpPaper('${p.key}',1)">🖨 列印解析</button>` : '';
+// 歷史錯題：同樣的原卷排版（依題型分大題、題號重編、標出處、不標配分）
+const xpSrc = q => String(q.src || '').replace(/^考卷\s*/, '').replace(/^115\s*(上|年)?\s*/, '').replace(/社會2上/, '').replace(/^(翰林|金安)\s*([ABC])卷[・\s]*/, '$1$2 ').replace(/（[^）]*複習）/, '').replace(/\s*第\s*(\d+)\s*題/, ' 第$1題').trim();
+function xpHist(L, ans){
+  const T = [['選擇題', q => !xpFill(q)], ['填充題', q => xpFill(q) && !/計算/.test(q.src + q.no) && XP_SUBJ !== 'chinese'], ['計算題', q => xpFill(q) && XP_SUBJ !== 'chinese'], ['填寫題', () => true]];
+  const seen = new Set(), items = []; let n = 0, s = 0;
+  T.forEach(([t, f]) => { const G = L.filter(q => !seen.has(q.id) && f(q)); if (!G.length) return; G.forEach(q => seen.add(q.id));
+    items.push({ sec: `${'一二三四'[s++]}、${t}（共 ${G.length} 題）` });
+    G.forEach((q, i) => items.push({ q, no: ++n, calc: t === '計算題', src: xpSrc(q), prev: (q.prev || []).filter(id => !(i && G[i - 1].id === id)).map(id => Q_BY_ID[id]).filter(Boolean) })); });
+  const d = new Date();
+  return xpRender(`${XP_SUBJ === 'social' ? unitOf(ST.unit).subject : XP_NAME}　歷史錯題（${d.getMonth() + 1}/${d.getDate()}・${L.length} 題）`, items, ans, { hist: 1 });
+}
 /*XP-JS-END*/
 """
+# 同一題組、重複截的同一張圖 → 印一次（人工看過）
+SAME = {'h6-132-115B9': 'h6-115B9-1', 'g6-115B8-13': 'g6-65-115B8', 'g6-115B8-14': 'g6-68-115B8', 'g5-115B9-4': 'g5-133-115B9'}
 for s in (sys.argv[1:] or [k for k in SECS]):
     f = f'{R}/{s}/app.html'; h = open(f, encoding='utf-8').read()
     h = re.sub(r'\n?/\*XP-JS\*/.*?/\*XP-JS-END\*/\n?', '\n', h, flags=re.S)
     h = re.sub(r'/\*XP-CSS\*/.*?/\*XP-CSS-END\*/\n?', '', h, flags=re.S)
     i = h.index('</script>', h.index('function renderQuiz(){'))
-    h = h[:i] + JS.replace('__SECS__', json.dumps(SECS[s], ensure_ascii=False)) + h[i:]
+    h = h[:i] + JS.replace('__SECS__', json.dumps(SECS[s], ensure_ascii=False)).replace('__SUBJ__', s).replace('__SAME__', json.dumps(SAME if s == 'social' else {})).replace('__NAME__', {'math': '數學', 'science': '理化', 'social': '社會', 'chinese': '國文'}[s]) + h[i:]
     i = h.index('</style>'); h = h[:i] + CSS + h[i:]
     if '${xpBtns(p)}' not in h:
         a = """onclick="startPaper('${p.key}')">整份照題號做</button>"""; assert h.count(a) == 1, (s, h.count(a))
         h = h.replace(a, a + '${xpBtns(p)}')
+    a = "function hPrint(withAns){\n  const L = hPicked(); if (!L.length) return;\n"   # 歷史錯題列印改走原卷排版
+    if 'return xpHist(L, withAns);' not in h: assert h.count(a) == 1, s; h = h.replace(a, a + "  return xpHist(L, withAns);\n")
     open(f, 'w', encoding='utf-8').write(h); print(s, len(SECS[s]), '份卷')
