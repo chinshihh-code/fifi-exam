@@ -1,5 +1,5 @@
 // 自動產生，勿手改
-const VER = 'gw-78e48f3c';
+const VER = 'gw-b7fa592e';
 const FILES = ["./", "index.html", "app.enc"];
 self.addEventListener('install', e => {
   self.skipWaiting();
