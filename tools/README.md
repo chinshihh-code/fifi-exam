@@ -305,6 +305,7 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
   - `crop_pg.py`：裁切（自動對齊行距、補齊選項、遇橘色解析條就停）、去粉紅／紅字（答案、畫線、旁註）與橘色解析條，彩色 JPEG q90 4:4:4 → /tmp/pgc（明文，**不進 git**）。改完用拼圖逐張檢查。
   - `encpg2.py`：AES-GCM 逐題加密成 `guowen/pg/<key>.enc`，`data/pgcfg.js` 含 ref→key 對照表（會先刪掉舊 .enc）。fifi：`PG_PW=<fifi 密碼> python3 encpg2.py <fifi>/guowen FIFI_KEY ZmlmaS1leGFtLXNhbHQtMjAyNg== 600000`；nini 用另一組密碼、沿用原 salt：`PG_PW=<nini 密碼> python3 encpg2.py <nini>/guowen NINI_PG_KEY 0wIUIig0tOg4L/vJB1N4LQ== 1200000`。頁面程式在 `patch_pg.py`。A4 PDF 不放截圖。
 - **看原文先作答（patch_pgq.py，接在 patch_font 後）**（2026-12-31 Claire 要求「先選出答案後再跳出正確解答」）：看原文視窗在截圖下方放 (A)～(D)，選了才顯示對錯、正確答案與解析（找 exam 裡 q 以「📖 ref（」開頭的題目）。重建鏈：`cp app.template.u16.html app.template.html && for f in patch_tap patch_tzg patch_tzg2 patch_vid patch_pg patch_font patch_pgq; do python3 $f.py; done && python3 deploy.py`。
+- **拾陸第 1 站整題作答**（Claire：不要在網頁上顯示「👉 選項(A)：…」）：build_u16.py 第 1 站不拆○×，每題整題選 (A)～(D)，選完才顯示解析。拾陸第 2 站、拾肆、拾伍是否也改，等 Claire 決定。
 - **單元拾參圖片重裁（crop_u13n.py 取代 crop_u13.py）**：改用 `pdfimages` 原始掃描（1390×1952，/tmp/nat/<頁>.jpg）、不縮小、webp q92、去粉紅用 crop_pg 的 clean()；頁面依原尺寸 0.72 倍顯示（小圖不再被拉大糊掉），點圖放大。接著跑 build_u13.py → u13i.js（約 6.5 MB）。
 - **fifi 的 guowen/sw.js 對 pg/*.enc 是「有快取就用快取」**：之後若要改已上線的看原文截圖，要換檔名（例如 key 加版本），否則已看過的裝置會一直看到舊圖。
 - **題目字體一致（patch_font.py，接在 patch_pg 後）**：分類題 1～2 字原本逐題放大成 44px，同一站長短混雜就忽大忽小（單元玖第 1 站）；改成整站都是 1～2 字才用大字。
