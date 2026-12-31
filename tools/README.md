@@ -304,6 +304,9 @@ FOCUS = ['m41-1', ('A', 11, '選擇 3')]                      # ⭐ 重點題精
   - `crop_spec_u14.py`／`crop_spec_u15.py`：每題的裁切段 `(頁, y0, y1[, x0, x1])`，key＝`u14-<src 檔第幾個 ref>`。
   - `crop_pg.py`：裁切（自動對齊行距、補齊選項、遇橘色解析條就停）、去粉紅／紅字（答案、畫線、旁註）與橘色解析條，彩色 JPEG q90 4:4:4 → /tmp/pgc（明文，**不進 git**）。改完用拼圖逐張檢查。
   - `encpg2.py`：AES-GCM 逐題加密成 `guowen/pg/<key>.enc`，`data/pgcfg.js` 含 ref→key 對照表（會先刪掉舊 .enc）。fifi：`PG_PW=<fifi 密碼> python3 encpg2.py <fifi>/guowen FIFI_KEY ZmlmaS1leGFtLXNhbHQtMjAyNg== 600000`；nini 用另一組密碼、沿用原 salt：`PG_PW=<nini 密碼> python3 encpg2.py <nini>/guowen NINI_PG_KEY 0wIUIig0tOg4L/vJB1N4LQ== 1200000`。頁面程式在 `patch_pg.py`。A4 PDF 不放截圖。
+- **看原文先作答（patch_pgq.py，接在 patch_font 後）**（2026-12-31 Claire 要求「先選出答案後再跳出正確解答」）：看原文視窗在截圖下方放 (A)～(D)，選了才顯示對錯、正確答案與解析（找 exam 裡 q 以「📖 ref（」開頭的題目）。重建鏈：`cp app.template.u16.html app.template.html && for f in patch_tap patch_tzg patch_tzg2 patch_vid patch_pg patch_font patch_pgq; do python3 $f.py; done && python3 deploy.py`。
+- **單元拾參圖片重裁（crop_u13n.py 取代 crop_u13.py）**：改用 `pdfimages` 原始掃描（1390×1952，/tmp/nat/<頁>.jpg）、不縮小、webp q92、去粉紅用 crop_pg 的 clean()；頁面依原尺寸 0.72 倍顯示（小圖不再被拉大糊掉），點圖放大。接著跑 build_u13.py → u13i.js（約 6.5 MB）。
+- **fifi 的 guowen/sw.js 對 pg/*.enc 是「有快取就用快取」**：之後若要改已上線的看原文截圖，要換檔名（例如 key 加版本），否則已看過的裝置會一直看到舊圖。
 - **題目字體一致（patch_font.py，接在 patch_pg 後）**：分類題 1～2 字原本逐題放大成 44px，同一站長短混雜就忽大忽小（單元玖第 1 站）；改成整站都是 1～2 字才用大字。
 - **單元拾陸 閱讀文言文（p.292～317，2026-12-31）**：兩站（文言文單題、文言文題組），90 題會考題（看板 19、實力養成 66、擂臺 5），各站拆成選項○× 共 356 題、暖身 8 題；90 支解題影片（rb.json 單元16 依順序一一對應，build_videos 用 /tmp/vids.json）。看原文 90 張：`crop_spec_u16.py`（`W` 可塗白非紅字的解題線索），拾陸起 crop_pg 不自動延伸／跳行（座標都手工對準）。
 - **新玩法「點句子裡的字詞」（2026-12-29，`patch_tap.py`）**：cls 題目帶 `tap`（句子切成詞塊的陣列）時，選項改成句中可點的詞塊（標點不能點；`tapP: true` 時反過來只有純標點的詞塊能點，2026-12-31 改，給單元拾標點題用）；`o` 裡不在 `tap` 的項目（如「（省略主語）」「沒有錯」）顯示成額外按鈕。列印錯題印整句、要孩子畫線。用於單元柒主語，預定用於單元拾標點、冗言贅字、語病。
