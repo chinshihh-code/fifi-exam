@@ -37,6 +37,7 @@ M_MATH = [('ls', '良師講義', st('良師')), ('a', 'A卷', src(r'^115 翰林 
           ('b', 'B卷', src(r'^115 翰林 B卷')), ('c', 'C卷', src(r'翰林 C卷'))]
 M_SCI = [('jy', '講義', st('講義')), ('a', 'A卷', src(r'翰林 A卷')), ('b', 'B卷', src(r'翰林 B卷')),
          ('ebw', '耳背王段考卷', None)]
+M_BB = [('fc', '閃卡', None), ('cb', '化學式組合', None), ('ct', '原卷填空', lambda q: q['id'].startswith('bb6-')), ('pt', '週期表', None)]
 M_SOC = [('ly', '林陽影片', None), ('tj', '教學式', st('講義')),
          ('a', 'A卷', src(r'翰林社會2上A卷')), ('b', 'B卷', src(r'翰林社會2上B卷'))]
 
@@ -54,6 +55,9 @@ GROUPS = [
         ('m5', '第5章 統計資料處理', 'm5', None, ['c']),
     ]),
     ('sci', '理化', 'sci', M_SCI, []),          # 列由小節自動產生
+    ('sbb', '理化・第六章必背', 'sci', M_BB, [   # 2026-12-31：老師的第六章講義填充 7 張（tools/units/science/bibei6.py）
+        ('bb', '第六章必背（週期表、離子、符號、特性、族、原子、化學式）', 'phy-6', None, []),
+    ]),
     ('civ', '公民', 'soc', M_SOC, [
         ('v5', '第五章 地方政府', 'civ-5', None, []),
         ('v6', '第六章 政治參與', 'civ-6', None, []),
@@ -92,6 +96,10 @@ def main():
     units = {}
     for var, us in data.items():
         for u in us: units[u['id']] = u
+    bbp = os.path.join(ROOT, 'science', 'data', 'bibei6.js')   # 第六章必背的填空題（不在單元題庫裡）
+    if os.path.exists(bbp):
+        bb = json.loads(open(bbp, encoding='utf-8').read().split('=', 1)[1].rstrip().rstrip(';'))
+        units['phy-6']['qs'] += [dict(id=q['id'], src=q['src'], st=q['st'], sec=None, c=q['c'], dup=None) for q in bb['qs']]
     rows_out, alias = [], {}
     groups_out = []
     for gk, gname, sk, mats, rows in GROUPS:
